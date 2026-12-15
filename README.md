@@ -18,11 +18,11 @@ También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
 - Dentro del menú: escribe para buscar por personaje o serie (también vale "demon slayer", "kessoku", "toros negros"…), Enter elige el primer resultado, flechas para moverte, Esc para cerrar.
 - El tema elegido se guarda y se sincroniza entre pestañas.
 
-## Temas (49)
+## Temas (50)
 
 | Serie | Temas |
 |---|---|
-| Tensura | 💧 Rimuru |
+| Tensura | 💧 Rimuru · 😈 Diablo |
 | Las Quintillizas | 🎬 Ichika · 🦋 Nino · 🎧 Miku · 🎀 Yotsuba · 🌺 Itsuki |
 | One Piece | 👒 Luffy · 🟢 Zoro |
 | Re:Zero | 💜 Emilia · ❄️ Rem · 🟠 Subaru |

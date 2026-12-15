@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.1';
+  const VERSION = '3.1.1';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -168,6 +168,13 @@
       cursorFill: '#36CBE5',
       cursorOutline: '#102C3B'
     },
+
+    // Diablo: el Primordial Negro. Negro de mayordomo, el mechón dorado
+    // y el carmesí de sus ojos.
+    Diablo: makeTheme({
+      icon: '😈', series: 'Tensura',
+      bg: '#0C0A0E', accent: '#E8BE5A', accent2: '#E0435A'
+    }),
 
     /* --- Las Quintillizas (Go-Toubun no Hanayome) --- */
     Ichika: makeTheme({

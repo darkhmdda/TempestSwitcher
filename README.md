@@ -14,28 +14,31 @@ También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
 ## Uso
 
 - Botón abajo a la derecha: abre el selector de temas.
-- Tecla **N**: pasa al siguiente tema (no se activa mientras escribes).
-- Dentro del menú: escribe para buscar por personaje o serie (también vale "demon slayer", "kessoku", "toros negros"…), Enter elige el primer resultado, flechas para moverte, Esc para cerrar.
-- El tema elegido se guarda y se sincroniza entre pestañas.
+- Tecla **N**: pasa al siguiente tema (no se activa mientras escribes). Si tienes 2 o más favoritos, recorre solo los favoritos.
+- **Favoritos:** pulsa ☆ en un tema (o la tecla **F** con el tema seleccionado) y aparecerá en la sección ★ Favoritos, arriba del menú.
+- **Buscar:** escribe en el menú para filtrar por personaje o serie (también vale "demon slayer", "kessoku", "toros negros", "gotoubun"…). Enter elige el primer resultado.
+- Teclado dentro del menú: flechas para moverte, Enter para elegir, Esc para cerrar.
+- Los temas están en orden alfabético por serie y, dentro de cada serie, por personaje.
+- El tema y los favoritos se guardan y se sincronizan entre pestañas.
 
 ## Temas (50)
 
 | Serie | Temas |
 |---|---|
-| Tensura | 💧 Rimuru · 😈 Diablo |
-| Las Quintillizas | 🎬 Ichika · 🦋 Nino · 🎧 Miku · 🎀 Yotsuba · 🌺 Itsuki |
+| Black Clover | 🍀 Asta · 🌩️ Luck · ☄️ Magna · 🌊 Noelle · 🌑 Yami |
+| Bocchi the Rock! (Kessoku Band) | 🎸 Bocchi · 🎤 Kita · 🥁 Nijika · 🎼 Ryo |
+| Dr. Stone | 💎 Chrome · 🗡️ Kohaku · ⚓ Ryusui · 🧪 Senku · 🦁 Tsukasa |
+| Fire Force | ⚔️ Arthur · 🔥 Shinra |
+| Jujutsu Kaisen | 🕶️ Gojo · 👊 Itadori · 🐺 Megumi · 🔨 Nobara · 👹 Sukuna |
+| Kimetsu no Yaiba | 🐗 Inosuke · 🎋 Nezuko · 🎴 Tanjiro · ⚡ Zenitsu |
+| My Hero Academia | 💪 All Might · 💥 Bakugo · 💚 Deku · 🧊 Todoroki · 🪐 Uraraka |
 | One Piece | 👒 Luffy · 🟢 Zoro |
 | Re:Zero | 💜 Emilia · ❄️ Rem · 🟠 Subaru |
-| Black Clover | 🍀 Asta · 🌊 Noelle · 🌑 Yami · ☄️ Magna · 🌩️ Luck |
-| Jujutsu Kaisen | 👊 Itadori · 🐺 Megumi · 🔨 Nobara · 🕶️ Gojo · 👹 Sukuna |
-| Dr. Stone | 🧪 Senku · 💎 Chrome · 🗡️ Kohaku · 🦁 Tsukasa · ⚓ Ryusui |
-| My Hero Academia | 💚 Deku · 💥 Bakugo · 🧊 Todoroki · 🪐 Uraraka · 💪 All Might |
-| Fire Force | 🔥 Shinra · ⚔️ Arthur |
-| Kimetsu no Yaiba | 🎴 Tanjiro · 🎋 Nezuko · ⚡ Zenitsu · 🐗 Inosuke |
-| Shingeki no Kyojin | 🗝️ Eren · 🧣 Mikasa · 🐚 Armin |
-| Soul Eater | 🎹 Soul · 📕 Maka · ⭐ Black Star · 💀 Death the Kid |
-| Bocchi the Rock! (Kessoku Band) | 🎸 Bocchi · 🥁 Nijika · 🎼 Ryo · 🎤 Kita |
+| Shingeki no Kyojin | 🐚 Armin · 🗝️ Eren · 🧣 Mikasa |
 | Sono Bisque Doll | 💄 Marin |
+| Soul Eater | ⭐ Black Star · 💀 Death the Kid · 📕 Maka · 🎹 Soul |
+| Tensura | 😈 Diablo · 💧 Rimuru |
+| The Quintessential Quintuplets | 🎬 Ichika · 🌺 Itsuki · 🎧 Miku · 🦋 Nino · 🎀 Yotsuba |
 
 ## Añadir un tema
 
@@ -50,7 +53,7 @@ Nombre: makeTheme({
 }),
 ```
 
-Los demás colores se calculan solos y se ajustan para que el texto se lea (contraste de al menos 4.5:1). Los temas aparecen en el menú agrupados por `series`, en el mismo orden que en la lista.
+Los demás colores se calculan solos y se ajustan para que el texto se lea (contraste de al menos 4.5:1). Los temas aparecen en el menú agrupados por `series` y ordenados alfabéticamente solos: no importa dónde los añadas en la lista.
 
 ## Qué incluye
 
@@ -58,4 +61,4 @@ Los demás colores se calculan solos y se ajustan para que el texto se lea (cont
 - Oscurece automáticamente tarjetas que YouTube pinta en blanco (promos de Premium, banners, encuestas).
 - Fondos transparentes en la página del video para que se vea el brillo de Ambient Light.
 - Cursores SVG del color del tema, sin tocar los del reproductor.
-- Logo de YouTube del color del tema.
+- Logo de YouTube del color del tema (el triángulo de play se detecta por su forma, así que sigue funcionando aunque YouTube cambie sus colores).

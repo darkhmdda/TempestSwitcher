@@ -6,16 +6,20 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.1.1';
+  const VERSION = '3.2';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
+    favoritesKey: 'tempest-rebuilt-favorites',
     styleId: 'tempest-v2-styles',
     buttonId: 'tempest-v2-switcher',
     menuId: 'tempest-v2-menu',
     animation: true,
     closeOnSelect: true,
     shortcutKey: 'n', // Tecla para alternar temas en orden de secuencia
+    // Con 2 o más favoritos, la tecla N recorre solo los favoritos.
+    // Pon false para que recorra siempre todos los temas.
+    shortcutCyclesFavorites: true,
 
     buttonOffset: {
       right: '20px',
@@ -176,30 +180,30 @@
       bg: '#0C0A0E', accent: '#E8BE5A', accent2: '#E0435A'
     }),
 
-    /* --- Las Quintillizas (Go-Toubun no Hanayome) --- */
+    /* --- The Quintessential Quintuplets (Go-Toubun no Hanayome) --- */
     Ichika: makeTheme({
-      icon: '🎬', series: 'Las Quintillizas',
+      icon: '🎬', series: 'The Quintessential Quintuplets',
       bg: '#1B1712', accent: '#F5CB6B', accent2: '#FFB3C7'
     }),
 
     Nino: makeTheme({
-      icon: '🦋', series: 'Las Quintillizas',
+      icon: '🦋', series: 'The Quintessential Quintuplets',
       bg: '#1A1222', accent: '#B77BFF', accent2: '#FF9BD2'
     }),
 
     Miku: makeTheme({
-      icon: '🎧', series: 'Las Quintillizas',
+      icon: '🎧', series: 'The Quintessential Quintuplets',
       bg: '#101628', accent: '#7FA2FF', accent2: '#F4A9BC'
     }),
 
     Yotsuba: makeTheme({
-      icon: '🎀', series: 'Las Quintillizas',
+      icon: '🎀', series: 'The Quintessential Quintuplets',
       bg: '#121A13', accent: '#8EDB72', accent2: '#FFB27A'
     }),
 
     Itsuki: {
       icon: '🌺',
-      series: 'Las Quintillizas',
+      series: 'The Quintessential Quintuplets',
       bg: '#211419',
       surface: '#352027',
       surface2: '#4A2B36',
@@ -520,7 +524,14 @@
     })
   };
 
-  const THEME_NAMES = Object.keys(THEMES);
+  // Orden del menú y de la tecla N: series de la A a la Z y, dentro de
+  // cada serie, personajes de la A a la Z.
+  const COLLATOR = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
+  const THEME_NAMES = Object.keys(THEMES).sort((a, b) =>
+    COLLATOR.compare(THEMES[a].series || '', THEMES[b].series || '') ||
+    COLLATOR.compare(a, b)
+  );
 
   const CSS_VARIABLES = [
     '--ts-bg',
@@ -590,6 +601,45 @@
     } catch {
       // El tema permanece activo durante esta sesión.
     }
+  }
+
+  // Favoritos: lista de nombres guardada como JSON. Se ignoran nombres
+  // que ya no existan (p. ej. un tema renombrado).
+  function parseFavorites(raw) {
+    try {
+      const list = JSON.parse(raw || '[]');
+
+      return new Set(
+        Array.isArray(list)
+          ? list.filter(name => Object.prototype.hasOwnProperty.call(THEMES, name))
+          : []
+      );
+    } catch {
+      return new Set();
+    }
+  }
+
+  function readFavorites() {
+    try {
+      return parseFavorites(localStorage.getItem(CONFIG.favoritesKey));
+    } catch {
+      return new Set();
+    }
+  }
+
+  let favorites = readFavorites();
+
+  function saveFavorites() {
+    try {
+      localStorage.setItem(CONFIG.favoritesKey, JSON.stringify([...favorites]));
+    } catch {
+      // Los favoritos duran lo que dure esta sesión.
+    }
+  }
+
+  // Favoritos ordenados por nombre de personaje (A-Z), sin agrupar por serie.
+  function getFavoriteNames() {
+    return [...favorites].sort((a, b) => COLLATOR.compare(a, b));
   }
 
   /* =========================
@@ -715,6 +765,7 @@
   // y también sobre las tarjetas claras que YouTube pinta aparte.
   const LIGHT_FIX_ATTR = 'data-ts-light-fix';
   const DARK_TEXT_ATTR = 'data-ts-dark-text';
+  const LOGO_PLAY_ATTR = 'data-ts-logo-play';
 
   // Componentes que YouTube suele pintar con paleta clara propia.
   const LIGHT_ISLANDS = [
@@ -1022,7 +1073,12 @@
       fill: var(--ts-accent) !important;
     }
 
-    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path:is([fill="#FF0000" i], [fill="red" i], [fill="#F00" i]) + path {
+    /* El triángulo de play se pinta con el fondo para que se vea sobre el
+       rectángulo. Dos vías: el path que sigue al rectángulo rojo (#FF0033
+       desde el rediseño de 2024, #FF0000 antes) y, como respaldo, el
+       atributo que pone fixLogoTriangles() al detectarlo por su forma. */
+    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path:is([fill="#FF0033" i], [fill="#FF0000" i], [fill="red" i], [fill="#F00" i]) + path,
+    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path[${LOGO_PLAY_ATTR}] {
       fill: var(--ts-bg) !important;
     }
 
@@ -1497,7 +1553,7 @@
       z-index: 2147483647;
       right: var(--ts-button-right);
       bottom: calc(var(--ts-button-bottom) + 54px);
-      width: 300px;
+      width: 340px;
       max-width: calc(100vw - 32px);
       padding: 14px;
       border: 1px solid var(--ts-border);
@@ -1576,7 +1632,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      max-height: min(400px, calc(100vh - 230px));
+      max-height: min(520px, calc(100vh - 310px));
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 4px 6px 6px 4px;
@@ -1585,9 +1641,16 @@
       scrollbar-color: var(--ts-hover) transparent;
     }
 
+    /* Los títulos de serie se quedan fijos arriba mientras se hace scroll
+       por sus temas. */
     .ts-theme-series {
       grid-column: 1 / -1;
-      margin: 6px 2px -2px;
+      position: sticky;
+      top: -4px;
+      z-index: 2;
+      margin: 2px -2px -4px;
+      padding: 8px 4px 6px;
+      background: var(--ts-surface);
       font-size: 10px;
       font-weight: 700;
       letter-spacing: .6px;
@@ -1597,6 +1660,8 @@
 
     /* Los botones usan display:flex, que ignoraría el atributo hidden. */
     .ts-theme-option[hidden],
+    .ts-theme-card[hidden],
+    .ts-fav-hint[hidden],
     .ts-theme-series[hidden],
     .ts-menu-empty[hidden] {
       display: none !important;
@@ -1660,7 +1725,7 @@
       align-items: flex-start;
       justify-content: center;
       gap: 5px;
-      padding: 9px 10px;
+      padding: 9px 28px 9px 10px;
       border: 1px solid var(--ts-border);
       border-radius: 12px;
       background: var(--ts-surface-2);
@@ -1675,7 +1740,68 @@
 
     .ts-theme-option:hover {
       background: var(--ts-hover);
+    }
+
+    /* La tarjeta agrupa el tema y su estrella, y es la que se eleva. */
+    .ts-theme-card {
+      position: relative;
+      min-width: 0;
+      transition: transform .18s ease;
+    }
+
+    .ts-theme-card:hover {
       transform: translateY(-2px);
+    }
+
+    .ts-theme-card > .ts-theme-option {
+      width: 100%;
+      height: 100%;
+      box-sizing: border-box;
+    }
+
+    .ts-theme-fav {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      z-index: 1;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ts-muted);
+      font-size: 15px;
+      line-height: 1;
+      cursor: var(--ts-cursor-pointer, pointer);
+      transition: color .15s ease, background-color .15s ease, transform .15s ease;
+    }
+
+    .ts-theme-fav:hover {
+      color: var(--ts-accent);
+      background: var(--ts-hover);
+      transform: scale(1.12);
+    }
+
+    .ts-theme-fav[aria-pressed="true"] {
+      color: var(--ts-accent);
+    }
+
+    .ts-fav-title {
+      color: var(--ts-accent);
+    }
+
+    .ts-fav-hint {
+      grid-column: 1 / -1;
+      padding: 8px 10px;
+      border: 1px dashed var(--ts-border);
+      border-radius: 10px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--ts-muted);
     }
 
     .ts-theme-option:focus-visible {
@@ -1692,14 +1818,22 @@
       display: flex;
       align-items: center;
       gap: 7px;
+      max-width: 100%;
+      min-width: 0;
       font-size: 12px;
       font-weight: 700;
     }
 
+    .ts-theme-option-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .ts-theme-check {
       position: absolute;
-      top: 7px;
-      right: 8px;
+      bottom: 6px;
+      right: 9px;
       color: var(--ts-accent);
       font-size: 12px;
       font-weight: 800;
@@ -1721,12 +1855,19 @@
       font-weight: 600;
     }
 
+    .ts-menu-hint {
+      opacity: .85;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #${CONFIG.buttonId},
       #${CONFIG.menuId},
-      .ts-theme-option {
+      .ts-theme-option,
+      .ts-theme-card,
+      .ts-theme-fav {
         transition: none !important;
         animation: none !important;
+        transform: none !important;
       }
     }
 
@@ -1827,10 +1968,33 @@
     }
   }
 
+  function getCycleList() {
+    const favoriteNames = getFavoriteNames();
+
+    return CONFIG.shortcutCyclesFavorites && favoriteNames.length >= 2
+      ? favoriteNames
+      : THEME_NAMES;
+  }
+
   function cycleTheme() {
-    const currentIndex = THEME_NAMES.indexOf(currentTheme);
-    const nextIndex = (currentIndex + 1) % THEME_NAMES.length;
-    selectTheme(THEME_NAMES[nextIndex]);
+    const list = getCycleList();
+    // Si el tema actual no está en la lista (no es favorito), empieza por
+    // el primero.
+    const nextIndex = (list.indexOf(currentTheme) + 1) % list.length;
+    selectTheme(list[nextIndex]);
+  }
+
+  function toggleFavorite(name) {
+    if (!Object.prototype.hasOwnProperty.call(THEMES, name)) return;
+
+    if (favorites.has(name)) {
+      favorites.delete(name);
+    } else {
+      favorites.add(name);
+    }
+
+    saveFavorites();
+    refreshThemeGrid(name);
   }
 
   /* =========================
@@ -1915,62 +2079,7 @@
     grid.setAttribute('role', 'radiogroup');
     grid.setAttribute('aria-label', 'Temas disponibles');
 
-    let lastSeries = null;
-
-    THEME_NAMES.forEach(name => {
-      const theme = THEMES[name];
-
-      // Un título por serie, cuando cambia respecto al tema anterior.
-      if (theme.series && theme.series !== lastSeries) {
-        const seriesTitle = document.createElement('div');
-        seriesTitle.className = 'ts-theme-series';
-        seriesTitle.setAttribute('aria-hidden', 'true');
-        seriesTitle.textContent = theme.series;
-        grid.appendChild(seriesTitle);
-        lastSeries = theme.series;
-      }
-
-      const option = document.createElement('button');
-      option.type = 'button';
-      option.className = 'ts-theme-option';
-      option.dataset.theme = name;
-      option.setAttribute('role', 'radio');
-
-      const optionName = document.createElement('span');
-      optionName.className = 'ts-theme-option-name';
-
-      const icon = document.createElement('span');
-      icon.textContent = theme.icon;
-
-      const label = document.createElement('span');
-      label.textContent = name;
-
-      optionName.append(icon, label);
-
-      // Vista previa: fondo, color principal y secundario del tema.
-      const swatches = document.createElement('span');
-      swatches.className = 'ts-theme-swatches';
-      swatches.setAttribute('aria-hidden', 'true');
-
-      [theme.bg, theme.accent, theme.accent2].forEach(color => {
-        const swatch = document.createElement('span');
-        swatch.className = 'ts-theme-swatch';
-        swatch.style.background = color;
-        swatches.appendChild(swatch);
-      });
-
-      if (theme.series) {
-        option.setAttribute('aria-label', `${name} (${theme.series})`);
-      }
-
-      const check = document.createElement('span');
-      check.className = 'ts-theme-check';
-      check.textContent = '✓';
-      check.setAttribute('aria-hidden', 'true');
-
-      option.append(optionName, swatches, check);
-      grid.appendChild(option);
-    });
+    renderThemeGrid(grid);
 
     const footer = document.createElement('div');
     footer.className = 'ts-menu-footer';
@@ -1981,7 +2090,11 @@
     const active = document.createElement('strong');
     active.className = 'ts-menu-active';
 
-    footer.append(version, active);
+    const hint = document.createElement('span');
+    hint.className = 'ts-menu-hint';
+    hint.textContent = 'F = favorito';
+
+    footer.append(version, hint, active);
 
     const search = document.createElement('input');
     search.type = 'search';
@@ -2005,11 +2118,155 @@
   }
 
   function handleMenuClick(event) {
+    const favButton = event.target.closest('[data-fav]');
+
+    if (favButton && menu.contains(favButton)) {
+      toggleFavorite(favButton.dataset.fav);
+      return;
+    }
+
     const option = event.target.closest('[data-theme]');
 
     if (!option || !menu.contains(option)) return;
 
     selectTheme(option.dataset.theme);
+  }
+
+  // Una tarjeta = botón del tema + botón de estrella. Van separados porque
+  // un botón no puede ir dentro de otro.
+  function createThemeCard(name, isFavoriteCopy) {
+    const theme = THEMES[name];
+    const isFavorite = favorites.has(name);
+
+    const card = document.createElement('div');
+    card.className = 'ts-theme-card' + (isFavoriteCopy ? ' ts-fav-copy' : '');
+    card.dataset.card = name;
+
+    const option = document.createElement('button');
+    option.type = 'button';
+    option.className = 'ts-theme-option';
+    option.dataset.theme = name;
+    option.setAttribute('role', 'radio');
+
+    const optionName = document.createElement('span');
+    optionName.className = 'ts-theme-option-name';
+
+    const icon = document.createElement('span');
+    icon.textContent = theme.icon;
+
+    const label = document.createElement('span');
+    label.className = 'ts-theme-option-label';
+    label.textContent = name;
+
+    optionName.append(icon, label);
+
+    // Vista previa: fondo, color principal y secundario del tema.
+    const swatches = document.createElement('span');
+    swatches.className = 'ts-theme-swatches';
+    swatches.setAttribute('aria-hidden', 'true');
+
+    [theme.bg, theme.accent, theme.accent2].forEach(color => {
+      const swatch = document.createElement('span');
+      swatch.className = 'ts-theme-swatch';
+      swatch.style.background = color;
+      swatches.appendChild(swatch);
+    });
+
+    if (theme.series) {
+      option.setAttribute('aria-label', `${name} (${theme.series})`);
+    }
+
+    const check = document.createElement('span');
+    check.className = 'ts-theme-check';
+    check.textContent = '✓';
+    check.setAttribute('aria-hidden', 'true');
+
+    option.append(optionName, swatches, check);
+
+    const fav = document.createElement('button');
+    fav.type = 'button';
+    fav.className = 'ts-theme-fav';
+    fav.dataset.fav = name;
+    fav.tabIndex = -1; // Con teclado se usa la tecla F sobre el tema.
+    fav.textContent = isFavorite ? '★' : '☆';
+    fav.setAttribute('aria-pressed', String(isFavorite));
+    fav.setAttribute(
+      'aria-label',
+      isFavorite ? `Quitar ${name} de favoritos` : `Añadir ${name} a favoritos`
+    );
+    fav.title = isFavorite ? 'Quitar de favoritos (F)' : 'Añadir a favoritos (F)';
+
+    card.append(option, fav);
+    return card;
+  }
+
+  function createSeriesTitle(text, extraClass) {
+    const title = document.createElement('div');
+    title.className = 'ts-theme-series' + (extraClass ? ` ${extraClass}` : '');
+    title.setAttribute('aria-hidden', 'true');
+    title.textContent = text;
+    return title;
+  }
+
+  // Favoritos arriba (si hay) y luego cada serie con sus personajes,
+  // todo en orden alfabético.
+  function renderThemeGrid(grid) {
+    grid.textContent = '';
+
+    const favoriteNames = getFavoriteNames();
+
+    if (favoriteNames.length) {
+      grid.appendChild(
+        createSeriesTitle(`★ Favoritos (${favoriteNames.length})`, 'ts-fav-title')
+      );
+      favoriteNames.forEach(name => grid.appendChild(createThemeCard(name, true)));
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'ts-fav-hint';
+      hint.textContent = 'Pulsa ☆ en un tema (o la tecla F) para tenerlo aquí arriba.';
+      grid.appendChild(hint);
+    }
+
+    let lastSeries = null;
+
+    THEME_NAMES.forEach(name => {
+      const series = THEMES[name].series;
+
+      if (series && series !== lastSeries) {
+        grid.appendChild(createSeriesTitle(series));
+        lastSeries = series;
+      }
+
+      grid.appendChild(createThemeCard(name, false));
+    });
+  }
+
+  // Vuelve a dibujar la lista tras cambiar un favorito, sin perder la
+  // búsqueda, el scroll ni el foco.
+  function refreshThemeGrid(focusName) {
+    if (!menu) return;
+
+    const grid = menu.querySelector('.ts-theme-grid');
+    if (!grid) return;
+
+    const active = document.activeElement;
+    const focusWasOnOption =
+      menu.contains(active) && active.classList.contains('ts-theme-option');
+    const scrollTop = grid.scrollTop;
+
+    renderThemeGrid(grid);
+    updateMenu();
+
+    const search = menu.querySelector('.ts-menu-search');
+    filterThemes(search ? search.value : '');
+    grid.scrollTop = scrollTop;
+
+    if (focusWasOnOption && focusName) {
+      const target = grid.querySelector(
+        `.ts-theme-card:not(.ts-fav-copy) [data-theme="${CSS.escape(focusName)}"]`
+      );
+      if (target) target.focus({ preventScroll: true });
+    }
   }
 
   function updateMenu() {
@@ -2077,11 +2334,29 @@
     if (search) search.value = '';
     filterThemes('');
 
+    const grid = menu.querySelector('.ts-theme-grid');
     const selected = menu.querySelector(
-      `[data-theme="${currentTheme}"]`
+      `[data-theme="${CSS.escape(currentTheme)}"]`
     );
 
-    if (selected) selected.focus();
+    // Con favoritos, el menú se abre arriba para verlos: el foco va al
+    // tema activo si es favorito y, si no, al buscador.
+    if (favorites.size && grid) {
+      grid.scrollTop = 0;
+
+      const favoriteCopy = menu.querySelector(
+        `.ts-fav-copy [data-theme="${CSS.escape(currentTheme)}"]`
+      );
+
+      (favoriteCopy || search || selected).focus({ preventScroll: true });
+      return;
+    }
+
+    // Sin favoritos, centra el tema activo: con 50 temas puede estar lejos.
+    if (selected) {
+      selected.focus({ preventScroll: true });
+      selected.scrollIntoView({ block: 'center' });
+    }
   }
 
   function closeMenu(returnFocus = false) {
@@ -2195,7 +2470,7 @@
 
   function getVisibleOptions() {
     return menu
-      ? Array.from(menu.querySelectorAll('.ts-theme-option:not([hidden])'))
+      ? Array.from(menu.querySelectorAll('.ts-theme-card:not([hidden]) .ts-theme-option'))
       : [];
   }
 
@@ -2211,7 +2486,7 @@
   // Otros nombres con los que se puede buscar cada serie.
   const SERIES_ALIASES = {
     'Tensura': 'tensei shitara slime rimuru tempest',
-    'Las Quintillizas': 'go-toubun no hanayome quintessential quintuplets nakano',
+    'The Quintessential Quintuplets': 'gotoubun go-toubun no hanayome quintillizas nakano',
     'One Piece': 'mugiwara sombrero de paja',
     'Re:Zero': 'rezero kara hajimeru',
     'Black Clover': 'toros negros black bulls',
@@ -2226,8 +2501,9 @@
     'Sono Bisque Doll': 'my dress-up darling'
   };
 
-  // Filtra por nombre o por serie. Los títulos de serie se ocultan si no
-  // queda ningún tema suyo a la vista.
+  // Filtra por nombre o por serie. Mientras se busca, la sección de
+  // favoritos se oculta para no repetir resultados. Los títulos de serie
+  // se ocultan si no queda ningún tema suyo a la vista.
   function filterThemes(query) {
     if (!menu) return;
 
@@ -2244,6 +2520,11 @@
     };
 
     Array.from(grid.children).forEach(child => {
+      if (child.classList.contains('ts-fav-hint')) {
+        child.hidden = Boolean(needle);
+        return;
+      }
+
       if (child.classList.contains('ts-theme-series')) {
         closeSeries();
         seriesTitle = child;
@@ -2251,20 +2532,21 @@
         return;
       }
 
-      if (!child.classList.contains('ts-theme-option')) return;
+      if (!child.classList.contains('ts-theme-card')) return;
 
-      const name = child.dataset.theme;
+      const name = child.dataset.card;
       const series = (THEMES[name] && THEMES[name].series) || '';
       const haystack = normalizeSearch(
         `${name} ${series} ${SERIES_ALIASES[series] || ''}`
       );
-      const match = !needle || haystack.includes(needle);
+      const isCopy = child.classList.contains('ts-fav-copy');
+      const match = needle ? !isCopy && haystack.includes(needle) : true;
 
       child.hidden = !match;
 
       if (match) {
         seriesHasMatch = true;
-        total++;
+        if (!isCopy) total++;
       }
     });
 
@@ -2367,6 +2649,33 @@
         return;
       }
 
+      const onOption =
+        menu.contains(document.activeElement) &&
+        document.activeElement.classList.contains('ts-theme-option');
+      const plainKey =
+        event.key &&
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.isComposing;
+
+      // F sobre un tema: añadir o quitar de favoritos.
+      if (onOption && plainKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) toggleFavorite(document.activeElement.dataset.theme);
+        return;
+      }
+
+      // Escribir sobre la lista lleva directo al buscador: el foco cambia
+      // en keydown, así que la letra se escribe ya en el campo.
+      if (onOption && plainKey && event.key !== ' ' && search) {
+        event.stopPropagation();
+        search.focus();
+        return;
+      }
+
       if (handleMenuNavigation(event)) {
         event.stopPropagation();
         return;
@@ -2405,6 +2714,12 @@
 
   // El evento "storage" solo se dispara en las OTRAS pestañas.
   function handleStorage(event) {
+    if (event.key === CONFIG.favoritesKey) {
+      favorites = parseFavorites(event.newValue);
+      refreshThemeGrid(null);
+      return;
+    }
+
     if (event.key !== CONFIG.storageKey) return;
 
     const name = event.newValue;
@@ -2487,6 +2802,7 @@
 
     queueFullscreenUpdate();
     queueSurfaceScan(document.querySelector('ytd-app'));
+    scheduleLogoFix();
   }
 
   /* =========================
@@ -2663,10 +2979,90 @@
     }
   }
 
+  /* LOGO PLAY TRIANGLE
+     Detecta el triángulo de play por su forma, sin depender del color que
+     YouTube use: el icono es el trazado más a la izquierda del SVG, y el
+     triángulo es el trazado que cabe dentro de él. */
+
+  let logoTimer = null;
+
+  function boxInside(inner, outer) {
+    return (
+      inner.width > 0 &&
+      inner.height > 0 &&
+      inner.x >= outer.x - 0.5 &&
+      inner.y >= outer.y - 0.5 &&
+      inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+      inner.y + inner.height <= outer.y + outer.height + 0.5
+    );
+  }
+
+  function fixLogoTriangles() {
+    logoTimer = null;
+    if (destroyed) return;
+
+    document.querySelectorAll('ytd-topbar-logo-renderer svg').forEach(svg => {
+      if (svg.querySelector(`[${LOGO_PLAY_ATTR}]`)) return;
+
+      const paths = Array.from(svg.querySelectorAll('path'));
+      if (paths.length < 2) return;
+
+      let boxes;
+
+      try {
+        boxes = paths.map(path => path.getBBox());
+      } catch {
+        return; // Aún no se ha dibujado.
+      }
+
+      // El icono: el trazado más a la izquierda (si empatan, el mayor).
+      let iconIndex = -1;
+
+      boxes.forEach((box, i) => {
+        if (box.width === 0 || box.height === 0) return;
+
+        const best = boxes[iconIndex];
+
+        if (
+          !best ||
+          box.x < best.x - 0.5 ||
+          (Math.abs(box.x - best.x) <= 0.5 &&
+            box.width * box.height > best.width * best.height)
+        ) {
+          iconIndex = i;
+        }
+      });
+
+      if (iconIndex === -1) return;
+
+      const icon = boxes[iconIndex];
+      const iconArea = icon.width * icon.height;
+
+      paths.forEach((path, i) => {
+        const box = boxes[i];
+
+        if (
+          i !== iconIndex &&
+          boxInside(box, icon) &&
+          box.width * box.height < iconArea * 0.5
+        ) {
+          path.setAttribute(LOGO_PLAY_ATTR, '');
+        }
+      });
+    });
+  }
+
+  function scheduleLogoFix() {
+    if (destroyed || logoTimer !== null) return;
+    logoTimer = setTimeout(fixLogoTriangles, 300);
+  }
+
   function installSurfaceObserver() {
-    if (surfaceObserver || !CONFIG.lightSurfaceFix.enabled) return;
+    if (surfaceObserver) return;
 
     surfaceObserver = new MutationObserver(mutations => {
+      scheduleLogoFix();
+
       for (const mutation of mutations) {
         if (mutation.type === 'attributes') {
           queueSurfaceScan(mutation.target);
@@ -2686,9 +3082,19 @@
     });
 
     queueSurfaceScan(document.querySelector('ytd-app') || document.body);
+    scheduleLogoFix();
   }
 
   function removeSurfaceFix() {
+    if (logoTimer !== null) {
+      clearTimeout(logoTimer);
+      logoTimer = null;
+    }
+
+    document
+      .querySelectorAll(`[${LOGO_PLAY_ATTR}]`)
+      .forEach(element => element.removeAttribute(LOGO_PLAY_ATTR));
+
     if (surfaceObserver) {
       surfaceObserver.disconnect();
       surfaceObserver = null;

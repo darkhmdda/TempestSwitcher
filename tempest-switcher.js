@@ -2,7 +2,7 @@
   'use strict';
 
   /* =========================================================
-     TEMPEST SWITCHER — PREMIUM EDITION
+     -------------------- TEMPEST SWITCHER--------------------
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 

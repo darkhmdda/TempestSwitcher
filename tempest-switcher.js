@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.0.1';
+  const VERSION = '3.0.2';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -867,7 +867,6 @@
     ytd-masthead yt-icon svg path {
       color: var(--ts-text) !important;
       fill: currentColor !important;
-      stroke: currentColor;
       opacity: 1 !important;
     }
 
@@ -883,6 +882,12 @@
     ytd-topbar-logo-renderer svg {
       color: var(--ts-accent) !important;
       fill: currentColor !important;
+    }
+
+    /* Sin contorno: un stroke encima del relleno engorda las letras y
+       emborrona el triángulo de play. */
+    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) :is(svg, g, path) {
+      stroke: none !important;
     }
 
     ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path {

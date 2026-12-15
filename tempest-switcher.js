@@ -1,0 +1,2564 @@
+(() => {
+  'use strict';
+
+  /* =========================================================
+     TEMPEST SWITCHER — PREMIUM EDITION
+     Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
+     ========================================================= */
+
+  const VERSION = '3.0';
+
+  const CONFIG = {
+    storageKey: 'tempest-rebuilt-theme',
+    styleId: 'tempest-v2-styles',
+    buttonId: 'tempest-v2-switcher',
+    menuId: 'tempest-v2-menu',
+    animation: true,
+    closeOnSelect: true,
+    shortcutKey: 'n', // Tecla para alternar temas en orden de secuencia
+
+    buttonOffset: {
+      right: '20px',
+      bottom: '18px'
+    },
+
+    ambientLights: {
+      enabled: true
+    },
+
+    // Algunas tarjetas (promos de Premium/Music, banners, encuestas) traen
+    // su propio fondo blanco y no usan los colores del tema. Se detectan
+    // por su color real y se oscurecen.
+    lightSurfaceFix: {
+      enabled: true,
+      minLuminance: 0.7, // 0 = negro, 1 = blanco. Más alto = más estricto.
+      minWidth: 160,     // Los botones pequeños blancos (Suscribirse,
+      minHeight: 48      // Reactivar…) se dejan como están.
+    },
+
+    cursors: {
+      enabled: true,
+      hotspotX: 3,
+      hotspotY: 3,
+      pointerHotspotX: 10,
+      pointerHotspotY: 2
+    }
+  };
+
+  const INSTANCE_KEY = '__TEMPEST_SWITCHER_V2__';
+
+  /* =========================
+     THEME GENERATOR
+     ========================= */
+
+  // Crea un tema completo con solo cinco datos:
+  //
+  //   Nombre: makeTheme({
+  //     icon: '🔥', series: 'Serie',
+  //     bg: '#140F0C', accent: '#FF8A2A', accent2: '#FFD447'
+  //   }),
+  //
+  // bg = fondo (oscuro), accent = color principal (títulos, botones),
+  // accent2 = color secundario (chips, detalles). Superficies, bordes, chips
+  // y cursor se calculan mezclando esos colores, y se corrigen solos hasta
+  // que el texto se lea bien (contraste WCAG de al menos 4.5:1).
+  // Para fijar un valor a mano: makeTheme({ ..., overrides: { hover: '#123456' } }).
+
+  function hexToRgb(hex) {
+    const value = parseInt(hex.slice(1), 16);
+    return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  }
+
+  function rgbToHex(rgb) {
+    return '#' + rgb
+      .map(c => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase();
+  }
+
+  function mixHex(from, to, amount) {
+    const a = hexToRgb(from);
+    const b = hexToRgb(to);
+    return rgbToHex(a.map((c, i) => c + (b[i] - c) * amount));
+  }
+
+  function hexLuminance(hex) {
+    const [r, g, b] = hexToRgb(hex).map(value => {
+      const v = value / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function contrastRatio(a, b) {
+    const la = hexLuminance(a);
+    const lb = hexLuminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+
+  // Acerca "color" a "toward" poco a poco hasta lograr el contraste pedido.
+  function ensureContrast(color, background, minimum, toward) {
+    let result = color;
+
+    for (let i = 0; i < 20 && contrastRatio(result, background) < minimum; i++) {
+      result = mixHex(result, toward, 0.1);
+    }
+
+    return result;
+  }
+
+  function makeTheme({ icon, series, bg, accent, accent2, overrides = {} }) {
+    const main = ensureContrast(accent, bg, 4.5, '#FFFFFF');
+    const second = ensureContrast(accent2 || main, bg, 3, '#FFFFFF');
+
+    const tint = (accentAmount, whiteAmount) =>
+      mixHex(mixHex(bg, main, accentAmount), '#FFFFFF', whiteAmount);
+
+    const text = mixHex('#FFFFFF', main, 0.06);
+    const chipBg = tint(0.12, 0.05);
+
+    return {
+      icon,
+      series,
+      bg,
+      surface: tint(0.08, 0.03),
+      surface2: tint(0.16, 0.06),
+      hover: tint(0.28, 0.08),
+      border: tint(0.22, 0.12),
+      text,
+      muted: ensureContrast(mixHex(text, bg, 0.38), bg, 4.5, text),
+      accent: main,
+      accent2: second,
+      chipBg,
+      chipText: ensureContrast(mixHex('#FFFFFF', second, 0.25), chipBg, 4.5, '#FFFFFF'),
+      chipSelectedBg: ensureContrast(mixHex(bg, main, 0.6), '#FFFFFF', 4.5, bg),
+      chipSelectedText: '#FFFFFF',
+      cursorFill: main,
+      cursorOutline: mixHex(bg, '#000000', 0.3),
+      ...overrides
+    };
+  }
+
+  /* =========================
+     THEMES
+     ========================= */
+
+  // El orden de esta lista es el orden del menú y de la tecla N.
+  // Los 7 primeros temas tienen sus colores escritos a mano; los nuevos
+  // usan makeTheme().
+
+  const THEMES = {
+    Rimuru: {
+      icon: '💧',
+      series: 'Tensura',
+      bg: '#071B27',
+      surface: '#102C3B',
+      surface2: '#194357',
+      hover: '#28647A',
+      border: '#294D60',
+      text: '#EDF9FF',
+      muted: '#8BAFBE',
+      accent: '#36CBE5',
+      accent2: '#8BDBF2',
+      chipBg: '#153747',
+      chipText: '#C5F5FF',
+      chipSelectedBg: '#176B88',
+      chipSelectedText: '#EDF9FF',
+      cursorFill: '#36CBE5',
+      cursorOutline: '#102C3B'
+    },
+
+    /* --- Las Quintillizas (Go-Toubun no Hanayome) --- */
+    Ichika: makeTheme({
+      icon: '🎬', series: 'Las Quintillizas',
+      bg: '#1B1712', accent: '#F5CB6B', accent2: '#FFB3C7'
+    }),
+
+    Nino: makeTheme({
+      icon: '🦋', series: 'Las Quintillizas',
+      bg: '#1A1222', accent: '#B77BFF', accent2: '#FF9BD2'
+    }),
+
+    Miku: makeTheme({
+      icon: '🎧', series: 'Las Quintillizas',
+      bg: '#101628', accent: '#7FA2FF', accent2: '#F4A9BC'
+    }),
+
+    Yotsuba: makeTheme({
+      icon: '🎀', series: 'Las Quintillizas',
+      bg: '#121A13', accent: '#8EDB72', accent2: '#FFB27A'
+    }),
+
+    Itsuki: {
+      icon: '🌺',
+      series: 'Las Quintillizas',
+      bg: '#211419',
+      surface: '#352027',
+      surface2: '#4A2B36',
+      hover: '#693B4B',
+      border: '#49313B',
+      text: '#FFF0F2',
+      muted: '#BBA2AA',
+      accent: '#E85B70',
+      accent2: '#FF9AA9',
+      chipBg: '#3D222C',
+      chipText: '#FFE1E6',
+      chipSelectedBg: '#84394D',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#FF9AA9',
+      cursorOutline: '#4A2B36'
+    },
+
+    /* --- One Piece --- */
+    Luffy: makeTheme({
+      icon: '👒', series: 'One Piece',
+      bg: '#1A1210', accent: '#FF5E4D', accent2: '#F5C451'
+    }),
+
+    Zoro: {
+      icon: '🟢',
+      series: 'One Piece',
+      bg: '#101B17',
+      surface: '#192C22',
+      surface2: '#254331',
+      hover: '#355B42',
+      border: '#344638',
+      text: '#EDFAF1',
+      muted: '#9EBAA6',
+      accent: '#4CAF70',
+      accent2: '#91D6A0',
+      chipBg: '#203629',
+      chipText: '#D9F9DF',
+      chipSelectedBg: '#28613D',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#91D6A0',
+      cursorOutline: '#254331'
+    },
+
+    /* --- Re:Zero --- */
+    Emilia: {
+      icon: '💜',
+      series: 'Re:Zero',
+      bg: '#191626',
+      surface: '#282239',
+      surface2: '#39304F',
+      hover: '#514366',
+      border: '#39354B',
+      text: '#F3EEFF',
+      muted: '#B1A7C5',
+      accent: '#B99AEF',
+      accent2: '#D8C5FF',
+      chipBg: '#302943',
+      chipText: '#E8DEFF',
+      chipSelectedBg: '#66508F',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#D8C5FF',
+      cursorOutline: '#39304F'
+    },
+
+    Rem: {
+      icon: '❄️',
+      series: 'Re:Zero',
+      bg: '#101C2A',
+      surface: '#192B40',
+      surface2: '#233D59',
+      hover: '#315675',
+      border: '#30465D',
+      text: '#EAF6FF',
+      muted: '#9CB5C9',
+      accent: '#43B8EA',
+      accent2: '#8BD9F5',
+      chipBg: '#1D344A',
+      chipText: '#D6F4FF',
+      chipSelectedBg: '#24658A',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#8BD9F5',
+      cursorOutline: '#233D59'
+    },
+
+    Subaru: {
+      icon: '🟠',
+      series: 'Re:Zero',
+      bg: '#171918',
+      surface: '#292B29',
+      surface2: '#393B37',
+      hover: '#51534D',
+      border: '#48443E',
+      text: '#F4F1EA',
+      muted: '#AAA99D',
+      accent: '#5B966B',
+      accent2: '#DDA94F',
+      chipBg: '#34302B',
+      chipText: '#F0D9B7',
+      chipSelectedBg: '#416F50',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#DDA94F',
+      cursorOutline: '#292B29'
+    },
+
+    /* --- Black Clover --- */
+    Asta: {
+      icon: '🍀',
+      series: 'Black Clover',
+      bg: '#100D12',
+      surface: '#1C171E',
+      surface2: '#29212A',
+      hover: '#38232C',
+      border: '#57313B',
+      text: '#F5EDF0',
+      muted: '#A99AA2',
+      accent: '#D6283D',
+      accent2: '#8B172B',
+      chipBg: '#302029',
+      chipText: '#E8C8CE',
+      chipSelectedBg: '#D6283D',
+      chipSelectedText: '#FFFFFF',
+      cursorFill: '#E52B43',
+      cursorOutline: '#F5A0AC'
+    },
+
+    Noelle: makeTheme({
+      icon: '🌊', series: 'Black Clover',
+      bg: '#101521', accent: '#E57BC8', accent2: '#8FE3F0'
+    }),
+
+    /* --- Shōnen --- */
+    Gojo: makeTheme({
+      icon: '🕶️', series: 'Jujutsu Kaisen',
+      bg: '#0B0E1A', accent: '#6FC8FF', accent2: '#B794FF'
+    }),
+
+    Senku: makeTheme({
+      icon: '🧪', series: 'Dr. Stone',
+      bg: '#111711', accent: '#A6E05A', accent2: '#FF6B6B'
+    }),
+
+    Deku: makeTheme({
+      icon: '⚡', series: 'My Hero Academia',
+      bg: '#0B1A19', accent: '#2EC4B6', accent2: '#C6F26E'
+    }),
+
+    'All Might': makeTheme({
+      icon: '💪', series: 'My Hero Academia',
+      bg: '#0E1630', accent: '#FFD23F', accent2: '#FF4D5E'
+    }),
+
+    Shinra: makeTheme({
+      icon: '🔥', series: 'Fire Force',
+      bg: '#140F0C', accent: '#FF8A2A', accent2: '#FFD447'
+    }),
+
+    Tanjiro: makeTheme({
+      icon: '🎴', series: 'Kimetsu no Yaiba',
+      bg: '#0D100F', accent: '#3DBE8B', accent2: '#6FB7FF'
+    }),
+
+    Eren: makeTheme({
+      icon: '🗝️', series: 'Shingeki no Kyojin',
+      bg: '#15120E', accent: '#C9A26B', accent2: '#4CB39A'
+    }),
+
+    /* --- Soul Eater --- */
+    Soul: makeTheme({
+      icon: '🎹', series: 'Soul Eater',
+      bg: '#121214', accent: '#FF4F6D', accent2: '#E6E6EC'
+    }),
+
+    Maka: makeTheme({
+      icon: '📕', series: 'Soul Eater',
+      bg: '#1A1711', accent: '#F3D27A', accent2: '#E05A5A'
+    }),
+
+    'Black Star': makeTheme({
+      icon: '⭐', series: 'Soul Eater',
+      bg: '#0D1220', accent: '#2E9BFF', accent2: '#FFE14D'
+    }),
+
+    'Death the Kid': makeTheme({
+      icon: '💀', series: 'Soul Eater',
+      bg: '#0E0E10', accent: '#FFC93C', accent2: '#F0F0F0'
+    }),
+
+    /* --- Otros --- */
+    Bocchi: makeTheme({
+      icon: '🎸', series: 'Bocchi the Rock!',
+      bg: '#1E1520', accent: '#FF9CC8', accent2: '#7DB8FF'
+    }),
+
+    Marin: makeTheme({
+      icon: '💄', series: 'Sono Bisque Doll',
+      bg: '#1A1416', accent: '#FF5C8A', accent2: '#FFD27A'
+    })
+  };
+
+  const THEME_NAMES = Object.keys(THEMES);
+
+  const CSS_VARIABLES = [
+    '--ts-bg',
+    '--ts-surface',
+    '--ts-surface-2',
+    '--ts-hover',
+    '--ts-border',
+    '--ts-text',
+    '--ts-muted',
+    '--ts-accent',
+    '--ts-accent-2',
+    '--ts-chip-bg',
+    '--ts-chip-text',
+    '--ts-chip-selected-bg',
+    '--ts-chip-selected-text',
+    '--ts-glow',
+    '--ts-button-right',
+    '--ts-button-bottom',
+    '--ts-cursor',
+    '--ts-cursor-pointer'
+  ];
+
+  /* =========================
+     DUPLICATE PROTECTION
+     ========================= */
+
+  const previousInstance = window[INSTANCE_KEY];
+
+  if (previousInstance && typeof previousInstance.destroy === 'function') {
+    previousInstance.destroy();
+  }
+
+  /* =========================
+     STATE
+     ========================= */
+
+  function readSavedTheme() {
+    try {
+      const saved = localStorage.getItem(CONFIG.storageKey);
+
+      return Object.prototype.hasOwnProperty.call(THEMES, saved)
+        ? saved
+        : 'Rimuru';
+    } catch {
+      return 'Rimuru';
+    }
+  }
+
+  let currentTheme = readSavedTheme();
+
+  let styleElement = null;
+  let button = null;
+  let menu = null;
+  let fullscreenObserver = null;
+  let animationFrame = null;
+  let closeTimer = null;
+  let closeTransition = null;
+  let destroyed = false;
+  let ownsStyle = false;
+  let domReadyHandler = null;
+
+  const originalVariables = new Map();
+
+  function saveTheme(name) {
+    try {
+      localStorage.setItem(CONFIG.storageKey, name);
+    } catch {
+      // El tema permanece activo durante esta sesión.
+    }
+  }
+
+  /* =========================
+     SVG CURSOR ENGINE
+     ========================= */
+
+  function escapeSvgColor(color) {
+    return /^#[0-9a-fA-F]{6}$/.test(color)
+      ? color
+      : '#ffffff';
+  }
+
+  // El valor incluye su propio fallback, así el CSS solo usa var(--ts-cursor).
+  function toCursorValue(svg, hotspotX, hotspotY, fallback) {
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${hotspotX} ${hotspotY}, ${fallback}`;
+  }
+
+  // Flecha: cursor normal.
+  function createArrowCursor(color, outline) {
+    const fill = escapeSvgColor(color);
+    const stroke = escapeSvgColor(outline);
+
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg"
+           width="24" height="24" viewBox="0 0 24 24">
+        <path
+          d="M4 2 L4 19 L9 15 L12.5 22 L16 20.5 L12.5 13.5 L20 13 Z"
+          fill="${fill}"
+          stroke="${stroke}"
+          stroke-width="1.5"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M6 5 L6 15 L9 12"
+          fill="none"
+          stroke="#ffffff"
+          stroke-width="0.8"
+          stroke-linecap="round"
+          opacity="0.8"
+        />
+      </svg>
+    `;
+
+    return toCursorValue(
+      svg,
+      CONFIG.cursors.hotspotX,
+      CONFIG.cursors.hotspotY,
+      'auto'
+    );
+  }
+
+  // Mano: se usa sobre links y botones para que se note que son clicables.
+  function createHandCursor(color, outline) {
+    const fill = escapeSvgColor(color);
+    const stroke = escapeSvgColor(outline);
+
+    // El contorno se dibuja primero (trazo grueso) y el relleno encima:
+    // las formas se funden en una sola silueta con borde limpio.
+    const shapes = `
+      <rect x="8" y="2" width="3.6" height="12" rx="1.8"/>
+      <rect x="11.6" y="8.2" width="3.4" height="8" rx="1.7"/>
+      <rect x="15" y="9.2" width="3.2" height="7.6" rx="1.6"/>
+      <rect x="18.2" y="10.4" width="3" height="6.6" rx="1.5"/>
+      <rect x="7" y="11.5" width="14.2" height="10" rx="4"/>
+      <rect x="2.6" y="12.2" width="7.4" height="3.4" rx="1.7"
+            transform="rotate(35 6.3 13.9)"/>
+    `;
+
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg"
+           width="24" height="24" viewBox="0 0 24 24">
+        <g fill="${stroke}" stroke="${stroke}"
+           stroke-width="3" stroke-linejoin="round">${shapes}</g>
+        <g fill="${fill}">${shapes}</g>
+      </svg>
+    `;
+
+    return toCursorValue(
+      svg,
+      CONFIG.cursors.pointerHotspotX,
+      CONFIG.cursors.pointerHotspotY,
+      'pointer'
+    );
+  }
+
+  function getCursorVariables(theme) {
+    if (!CONFIG.cursors.enabled) {
+      return {
+        '--ts-cursor': 'auto',
+        '--ts-cursor-pointer': 'pointer'
+      };
+    }
+
+    const fill = theme.cursorFill || theme.accent2;
+    const outline = theme.cursorOutline || '#17202a';
+
+    return {
+      '--ts-cursor': createArrowCursor(fill, outline),
+      '--ts-cursor-pointer': createHandCursor(fill, outline)
+    };
+  }
+
+  /* =========================
+     STATIC CSS
+     ========================= */
+
+  // Los chips aparecen bajo dos contenedores según la página.
+  // chips(...) antepone ese contenedor a cada selector, sin repetirlo a mano.
+  const CHIP_ROOTS = ':is(ytd-feed-filter-chip-bar-renderer, yt-chip-cloud-renderer)';
+
+  const chips = (...parts) =>
+    parts.map(part => `${CHIP_ROOTS} ${part}`).join(',\n    ');
+
+  // Excluye el reproductor de un selector sin cambiar su especificidad
+  // (:where() vale cero). Dentro del video YouTube mantiene sus propios
+  // cursores: barra de progreso, menús y el cursor oculto de ytp-autohide.
+  const outsidePlayer = (...selectors) =>
+    selectors
+      .map(selector => `${selector}:where(:not(.html5-video-player *))`)
+      .join(',\n      ');
+
+  // Tokens de color de YouTube con los valores del tema. Se usan en la raíz
+  // y también sobre las tarjetas claras que YouTube pinta aparte.
+  const LIGHT_FIX_ATTR = 'data-ts-light-fix';
+  const DARK_TEXT_ATTR = 'data-ts-dark-text';
+
+  // Componentes que YouTube suele pintar con paleta clara propia.
+  const LIGHT_ISLANDS = [
+    'ytd-statement-banner-renderer',
+    'ytd-banner-promo-renderer',
+    'ytd-brand-video-singleton-renderer',
+    'ytd-brand-video-shelf-renderer',
+    'ytd-background-promo-renderer',
+    'ytd-mealbar-promo-renderer',
+    'ytd-inline-survey-renderer',
+    'ytd-feed-nudge-renderer',
+    'ytd-clarification-renderer',
+    'ytd-info-panel-content-renderer',
+    'ytd-in-feed-ad-layout-renderer',
+    'ytd-display-ad-renderer',
+    'ytd-promoted-sparkles-web-renderer'
+  ].join(', ');
+
+  const THEME_TOKENS = `
+      --yt-spec-base-background: var(--ts-bg) !important;
+      --yt-spec-general-background-a: var(--ts-bg) !important;
+      --yt-spec-general-background-b: var(--ts-bg) !important;
+      --yt-spec-general-background-c: var(--ts-surface) !important;
+      --yt-spec-raised-background: var(--ts-surface) !important;
+      --yt-spec-menu-background: var(--ts-surface) !important;
+      --yt-spec-inverted-background: var(--ts-text) !important;
+      --yt-spec-additive-background: var(--ts-surface-2) !important;
+      --yt-spec-10-percent-layer: var(--ts-surface-2) !important;
+      --yt-spec-outline: var(--ts-border) !important;
+      --yt-spec-text-primary: var(--ts-text) !important;
+      --yt-spec-text-primary-inverse: var(--ts-bg) !important;
+      --yt-spec-text-secondary: var(--ts-muted) !important;
+      --yt-spec-text-disabled: var(--ts-muted) !important;
+      --yt-spec-icon-active-other: var(--ts-text) !important;
+      --yt-spec-icon-inactive: var(--ts-text) !important;
+      --yt-spec-brand-background-solid: var(--ts-bg) !important;
+      --yt-spec-brand-background-primary: var(--ts-bg) !important;
+      --yt-spec-brand-background-secondary: var(--ts-surface) !important;
+      --yt-spec-badge-chip-background: var(--ts-surface-2) !important;
+      --yt-spec-button-chip-background-hover: var(--ts-hover) !important;
+      --yt-spec-mono-tonal-hover: var(--ts-hover) !important;
+      --yt-spec-call-to-action: var(--ts-accent) !important;
+      --yt-spec-brand-link-text: var(--ts-accent) !important;
+      --yt-spec-themed-blue: var(--ts-accent) !important;
+      --yt-spec-static-brand-white: #ffffff !important;
+      --yt-spec-static-overlay-text-primary: #ffffff !important;
+
+      --yt-sys-color-baseline--base-background: var(--ts-bg) !important;
+      --yt-sys-color-baseline--raised-background: var(--ts-surface) !important;
+      --yt-sys-color-baseline--menu-background: var(--ts-surface) !important;
+      --yt-sys-color-baseline--additive-background: var(--ts-surface-2) !important;
+      --yt-sys-color-baseline--10-percent-layer: var(--ts-surface-2) !important;
+      --yt-sys-color-baseline--outline: var(--ts-border) !important;
+      --yt-sys-color-baseline--text-primary: var(--ts-text) !important;
+      --yt-sys-color-baseline--text-secondary: var(--ts-muted) !important;
+      --yt-sys-color-baseline--icon-inactive: var(--ts-text) !important;
+      --yt-sys-color-baseline--call-to-action: var(--ts-accent) !important;
+  `.trim();
+
+  const STATIC_CSS = `
+
+    :root {
+      color-scheme: dark;
+    }
+
+    /* GLOBAL THEME */
+
+    html,
+    body,
+    ytd-app,
+    #content,
+    #page-manager,
+    ytd-browse,
+    ytd-mini-guide-renderer,
+    ytd-guide-renderer,
+    #guide-content,
+    ytd-masthead,
+    #masthead-container {
+      background: var(--ts-bg) !important;
+      background-color: var(--ts-bg) !important;
+      color: var(--ts-text) !important;
+    }
+
+    /* YOUTUBE DESIGN TOKENS
+       YouTube pinta casi toda su interfaz con estas variables, así que
+       sobrescribirlas cubre la mayor parte sin tocar elementos uno por uno.
+       Los componentes nuevos usan los tokens --yt-sys-color-baseline--*,
+       que reciben los mismos valores que su equivalente --yt-spec-*. */
+
+    html,
+    html[dark],
+    [dark],
+    body,
+    ytd-app,
+    ytd-browse,
+    ytd-watch-flexy,
+    ytd-masthead,
+    ytd-guide-renderer,
+    ytd-mini-guide-renderer,
+    ytd-feed-filter-chip-bar-renderer {
+      ${THEME_TOKENS}
+    }
+
+    /* En comentarios los fondos deben ser transparentes para no tapar el
+       brillo de Ambient Light. Se hace con las mismas variables en lugar de
+       forzar "background: transparent" sobre cada descendiente. */
+
+    ytd-comments,
+    #comment-dialog {
+      --yt-spec-base-background: transparent !important;
+      --yt-spec-general-background-a: transparent !important;
+      --yt-spec-general-background-b: transparent !important;
+      --yt-spec-raised-background: transparent !important;
+      --yt-sys-color-baseline--base-background: transparent !important;
+      --yt-sys-color-baseline--raised-background: transparent !important;
+    }
+
+    /* ...pero los desplegables dentro de comentarios (p. ej. "Ordenar por")
+       necesitan un fondo sólido para poder leerse. */
+
+    ytd-comments :is(tp-yt-iron-dropdown, tp-yt-paper-listbox, yt-dropdown-menu tp-yt-paper-listbox) {
+      --yt-spec-base-background: var(--ts-surface) !important;
+      --yt-spec-raised-background: var(--ts-surface) !important;
+      --yt-sys-color-baseline--base-background: var(--ts-surface) !important;
+      --yt-sys-color-baseline--raised-background: var(--ts-surface) !important;
+      --paper-listbox-background-color: var(--ts-surface) !important;
+    }
+
+    ytd-comments tp-yt-paper-listbox {
+      background: var(--ts-surface) !important;
+      background-color: var(--ts-surface) !important;
+    }
+
+    /* LIGHT SURFACE FIX
+       Promos, banners y encuestas que YouTube pinta con su propia paleta
+       clara. Los conocidos reciben los tokens del tema por nombre; el resto
+       los marca el detector de JS con data-ts-light-fix. Los textos con
+       color oscuro fijo que quedan dentro se marcan con data-ts-dark-text. */
+
+    ${CONFIG.lightSurfaceFix.enabled ? `
+      :is(${LIGHT_ISLANDS}),
+      :is(${LIGHT_ISLANDS}) *,
+      [${LIGHT_FIX_ATTR}],
+      [${LIGHT_FIX_ATTR}] * {
+        ${THEME_TOKENS}
+      }
+
+      [${LIGHT_FIX_ATTR}] {
+        background: var(--ts-surface) !important;
+        background-color: var(--ts-surface) !important;
+        border-color: var(--ts-border) !important;
+        color: var(--ts-text) !important;
+      }
+
+      [${DARK_TEXT_ATTR}] {
+        color: var(--ts-text) !important;
+        -webkit-text-fill-color: var(--ts-text) !important;
+      }
+    ` : ''}
+
+    /* AMBIENT LIGHTS COMPATIBILITY
+       YouTube no elimina ytd-watch-flexy al salir de un video: solo le pone
+       "hidden". Por eso se comprueba :not([hidden]); si no, la transparencia
+       seguiría activa en la home después de ver cualquier video. */
+
+    ${CONFIG.ambientLights.enabled ? `
+      ytd-app:has(ytd-watch-flexy:not([hidden])),
+      #page-manager:has(ytd-watch-flexy:not([hidden])),
+      #content:has(ytd-watch-flexy:not([hidden])),
+      ytd-watch-flexy,
+      ytd-watch-flexy #columns,
+      ytd-watch-flexy #primary,
+      ytd-watch-flexy #secondary,
+      ytd-watch-flexy #primary-inner,
+      ytd-watch-flexy #secondary-inner,
+      ytd-watch-flexy #player,
+      ytd-watch-flexy #player-container-outer,
+      ytd-watch-flexy #player-container-inner,
+      ytd-watch-flexy #movie_player,
+      ytd-watch-flexy #player-theater-container,
+      ytd-watch-flexy #below,
+      ytd-watch-flexy #above-the-fold,
+      ytd-watch-flexy #background {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+
+      body:has(ytd-watch-flexy:not([hidden])) {
+        background-color: var(--ts-bg) !important;
+      }
+
+      ytd-watch-flexy {
+        color: var(--ts-text) !important;
+      }
+    ` : ''}
+
+    /* THEME CURSORS
+       Nada de esto se aplica dentro del reproductor (ver outsidePlayer):
+       allí el cursor del tema se hereda solo donde YouTube no define uno. */
+
+    ${CONFIG.cursors.enabled ? `
+      html,
+      body,
+      ytd-app,
+      ytd-app :where(:not(.html5-video-player, .html5-video-player *)),
+      #content,
+      #page-manager {
+        cursor: var(--ts-cursor, auto) !important;
+      }
+
+      ${outsidePlayer(
+        'a',
+        'button',
+        'select',
+        'summary',
+        '[role="button"]',
+        '[role="menuitem"]',
+        '[role="menuitemradio"]',
+        '[role="option"]',
+        'input[type="button"]',
+        'input[type="submit"]',
+        'input[type="reset"]',
+        'input[type="checkbox"]',
+        'input[type="radio"]',
+        'label',
+        '.yt-spec-button-shape-next',
+        'yt-icon-button',
+        '.ts-theme-option',
+        '.ts-menu-close',
+        `#${CONFIG.buttonId}`
+      )} {
+        cursor: var(--ts-cursor-pointer, pointer) !important;
+      }
+
+      input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),
+      textarea,
+      [contenteditable="true"],
+      [contenteditable=""],
+      [role="textbox"],
+      .ytSearchboxComponentInput {
+        cursor: text !important;
+        caret-color: var(--ts-accent-2) !important;
+      }
+    ` : ''}
+
+    /* GENERAL TEXT
+       Sin !important y con especificidad cero: solo actúa como respaldo
+       donde YouTube no asigna color, así no pisa hashtags, enlaces,
+       insignias ("EN VIVO") ni mensajes de error. */
+
+    :where(ytd-app) :where(
+      #content-text,
+      #video-title,
+      #channel-name,
+      yt-formatted-string,
+      a.yt-simple-endpoint:not([class*="ytp-"]),
+      tp-yt-paper-item
+    ) {
+      color: var(--ts-text);
+    }
+
+    #metadata-line,
+    #metadata-line span,
+    ytd-video-meta-block #metadata,
+    ytd-channel-name #text-container,
+    #description-inline-expander {
+      color: var(--ts-muted) !important;
+    }
+
+    /* HEADER & LOGO FIX */
+
+    ytd-masthead yt-icon,
+    ytd-masthead yt-icon-button,
+    ytd-masthead button,
+    ytd-masthead .yt-spec-button-shape-next,
+    ytd-masthead .yt-spec-button-shape-next__icon,
+    ytd-masthead yt-icon svg,
+    ytd-masthead yt-icon svg path {
+      color: var(--ts-text) !important;
+      fill: currentColor !important;
+      stroke: currentColor;
+      opacity: 1 !important;
+    }
+
+    /* YOUTUBE LOGO CUSTOM COLOR
+       Todo el logo usa el acento, salvo el triángulo de "play": es el path
+       que va justo después del rectángulo rojo y se pinta con el fondo
+       para que siga viéndose. :is(#logo-icon, yt-icon) da especificidad
+       de ID aunque YouTube cambie el id del icono. */
+
+    ytd-topbar-logo-renderer #logo,
+    ytd-topbar-logo-renderer #logo-icon,
+    ytd-topbar-logo-renderer yt-icon,
+    ytd-topbar-logo-renderer svg {
+      color: var(--ts-accent) !important;
+      fill: currentColor !important;
+    }
+
+    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path {
+      fill: var(--ts-accent) !important;
+    }
+
+    ytd-topbar-logo-renderer :is(#logo-icon, yt-icon) path:is([fill="#FF0000" i], [fill="red" i], [fill="#F00" i]) + path {
+      fill: var(--ts-bg) !important;
+    }
+
+    ytd-topbar-logo-renderer #country-code,
+    #country-code {
+      fill: var(--ts-text) !important;
+      color: var(--ts-text) !important;
+    }
+
+    ytd-masthead button,
+    ytd-masthead .yt-spec-button-shape-next {
+      -webkit-text-fill-color: var(--ts-text) !important;
+    }
+
+    /* SIDEBAR */
+
+    ytd-guide-entry-renderer #endpoint,
+    ytd-guide-entry-renderer .title,
+    ytd-mini-guide-entry-renderer .title {
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+    }
+
+    ytd-guide-renderer yt-icon,
+    ytd-mini-guide-renderer yt-icon {
+      fill: currentColor !important;
+    }
+
+    /* La marca de la entrada activa es una sombra interior en lugar de un
+       borde: así no desplaza el contenido 3px. */
+
+    ytd-guide-entry-renderer[active] #endpoint,
+    ytd-mini-guide-entry-renderer:is([active], [aria-selected="true"]) {
+      background: var(--ts-surface-2) !important;
+      box-shadow: inset 3px 0 0 var(--ts-accent) !important;
+    }
+
+    ytd-guide-entry-renderer #endpoint:hover,
+    ytd-mini-guide-entry-renderer:hover {
+      background: var(--ts-hover) !important;
+    }
+
+    /* VIDEO CARDS */
+
+    ytd-rich-item-renderer #video-title,
+    ytd-rich-item-renderer #video-title-link,
+    ytd-rich-grid-media #video-title,
+    ytd-video-renderer #video-title,
+    ytd-compact-video-renderer #video-title,
+    .yt-lockup-metadata-view-model__title,
+    .yt-lockup-metadata-view-model__title a,
+    .yt-lockup-metadata-view-model__title span,
+    .yt-lockup-view-model__metadata h3,
+    .yt-lockup-view-model__metadata h3 a,
+    yt-lockup-metadata-view-model h3,
+    yt-lockup-metadata-view-model h3 a {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+      opacity: 1 !important;
+    }
+
+    /* Se mantienen los nombres antiguos (-wiz) y los actuales. */
+
+    .yt-content-metadata-view-model-wiz__metadata-row,
+    .yt-content-metadata-view-model-wiz__metadata-row span,
+    .yt-content-metadata-view-model__metadata-row,
+    .yt-content-metadata-view-model__metadata-row span,
+    .yt-lockup-metadata-view-model__metadata,
+    .yt-lockup-metadata-view-model__metadata span {
+      color: var(--ts-muted) !important;
+      -webkit-text-fill-color: var(--ts-muted) !important;
+    }
+
+    ytd-guide-section-renderer #guide-section-title,
+    ytd-guide-renderer #guide-section-title,
+    ytd-rich-item-renderer #channel-name a,
+    ytd-video-renderer #channel-name a {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+    }
+
+    /* SEARCH */
+
+    #search-form,
+    #container.ytd-searchbox,
+    ytd-searchbox #container,
+    ytd-searchbox input {
+      background: var(--ts-surface) !important;
+      color: var(--ts-text) !important;
+      border-color: var(--ts-border) !important;
+    }
+
+    ytd-searchbox input::placeholder {
+      color: var(--ts-muted) !important;
+      opacity: 1 !important;
+    }
+
+    /* FILTER CHIPS */
+
+    ytd-feed-filter-chip-bar-renderer,
+    ytd-feed-filter-chip-bar-renderer #chips-wrapper,
+    ytd-feed-filter-chip-bar-renderer #scroll-container,
+    ytd-feed-filter-chip-bar-renderer #left-arrow,
+    ytd-feed-filter-chip-bar-renderer #right-arrow,
+    yt-chip-cloud-renderer {
+      background: var(--ts-bg) !important;
+      background-color: var(--ts-bg) !important;
+    }
+
+    ${chips('yt-chip-cloud-chip-renderer', 'yt-chip-shape', '.ytChipShapeChip')} {
+      color: var(--ts-chip-text) !important;
+      -webkit-text-fill-color: var(--ts-chip-text) !important;
+    }
+
+    ${chips(
+      'yt-chip-cloud-chip-renderer #chip',
+      'yt-chip-cloud-chip-renderer button',
+      'yt-chip-shape button',
+      '.ytChipShapeChip'
+    )} {
+      background: var(--ts-chip-bg) !important;
+      background-color: var(--ts-chip-bg) !important;
+      border-color: var(--ts-border) !important;
+      color: var(--ts-chip-text) !important;
+      -webkit-text-fill-color: var(--ts-chip-text) !important;
+      opacity: 1 !important;
+    }
+
+    ${chips(
+      'yt-chip-cloud-chip-renderer #text',
+      'yt-chip-cloud-chip-renderer yt-formatted-string',
+      'yt-chip-shape span',
+      '.ytChipShapeChip span'
+    )} {
+      color: var(--ts-chip-text) !important;
+      -webkit-text-fill-color: var(--ts-chip-text) !important;
+    }
+
+    ${chips(
+      'yt-chip-cloud-chip-renderer[selected] #chip',
+      'yt-chip-cloud-chip-renderer[selected] button',
+      'yt-chip-cloud-chip-renderer[aria-selected="true"] #chip',
+      '.ytChipShapeChip[aria-selected="true"]'
+    )} {
+      background: var(--ts-chip-selected-bg) !important;
+      background-color: var(--ts-chip-selected-bg) !important;
+      color: var(--ts-chip-selected-text) !important;
+      -webkit-text-fill-color: var(--ts-chip-selected-text) !important;
+      border-color: var(--ts-chip-selected-bg) !important;
+    }
+
+    ${chips(
+      'yt-chip-cloud-chip-renderer[selected] #text',
+      'yt-chip-cloud-chip-renderer[selected] yt-formatted-string',
+      'yt-chip-cloud-chip-renderer[aria-selected="true"] #text',
+      '.ytChipShapeChip[aria-selected="true"] span'
+    )} {
+      color: var(--ts-chip-selected-text) !important;
+      -webkit-text-fill-color: var(--ts-chip-selected-text) !important;
+    }
+
+    ${chips(
+      'yt-chip-cloud-chip-renderer:hover #chip',
+      'yt-chip-cloud-chip-renderer:hover button',
+      '.ytChipShapeChip:hover'
+    )} {
+      filter: brightness(1.18);
+    }
+
+    /* WATCH PAGE */
+
+    ytd-watch-metadata,
+    ytd-watch-metadata #title,
+    ytd-watch-metadata h1,
+    ytd-watch-metadata h1 yt-formatted-string,
+    #above-the-fold #title,
+    #above-the-fold h1,
+    #above-the-fold h1 yt-formatted-string,
+    ytd-video-primary-info-renderer #title,
+    ytd-video-primary-info-renderer #title yt-formatted-string {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+    }
+
+    ytd-video-owner-renderer,
+    ytd-video-owner-renderer #channel-name,
+    ytd-video-owner-renderer #channel-name a,
+    ytd-video-owner-renderer yt-formatted-string,
+    #owner #channel-name,
+    #owner #channel-name a {
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+    }
+
+    #owner-sub-count,
+    ytd-video-owner-renderer #owner-sub-count,
+    ytd-watch-metadata #info span {
+      color: var(--ts-muted) !important;
+      -webkit-text-fill-color: var(--ts-muted) !important;
+    }
+
+    /* DESCRIPTION */
+
+    ytd-text-inline-expander,
+    ytd-text-inline-expander #content,
+    ytd-text-inline-expander #description-inline-expander,
+    ytd-text-inline-expander yt-formatted-string,
+    ytd-watch-metadata #description,
+    ytd-watch-metadata #description-inner,
+    ytd-watch-metadata #description-inline-expander,
+    ytd-watch-metadata #description-inline-expander yt-attributed-string,
+    ytd-video-secondary-info-renderer,
+    ytd-video-secondary-info-renderer #description {
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+    }
+
+    ytd-watch-metadata #description,
+    ytd-watch-metadata #description-inner,
+    ytd-video-secondary-info-renderer #description {
+      background: var(--ts-surface-2) !important;
+      background-color: var(--ts-surface-2) !important;
+      border-radius: 12px;
+    }
+
+    ytd-watch-metadata #description a,
+    ytd-watch-metadata #description-inline-expander a,
+    ytd-video-secondary-info-renderer #description a,
+    ytd-comments a {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+    }
+
+    /* COMMENTS FIX (Transparent Backgrounds) */
+
+    ytd-comments,
+    ytd-comments-header-renderer,
+    ytd-comment-thread-renderer,
+    ytd-comment-view-model,
+    ytd-comment-view-model #content-text,
+    ytd-comment-renderer,
+    ytd-comment-renderer #content-text,
+    ytd-comment-simplebox-renderer,
+    #simplebox-placeholder,
+    #comment-dialog {
+      background: transparent !important;
+      background-color: transparent !important;
+      color: var(--ts-text) !important;
+    }
+
+    ytd-comment-view-model #content-text,
+    ytd-comment-renderer #content-text {
+      -webkit-text-fill-color: var(--ts-text) !important;
+    }
+
+    ytd-comment-view-model #body,
+    ytd-comment-renderer #body,
+    ytd-comment-view-model main,
+    ytd-comment-thread-renderer #comment {
+      background: transparent !important;
+      background-color: transparent !important;
+    }
+
+    ytd-comment-view-model #author-text,
+    ytd-comment-view-model #author-text span,
+    ytd-comment-renderer #author-text,
+    ytd-comment-renderer #author-text span {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+    }
+
+    ytd-comment-view-model #published-time-text,
+    ytd-comment-view-model #vote-count-middle,
+    ytd-comment-renderer #published-time-text,
+    ytd-comment-renderer #vote-count-middle {
+      color: var(--ts-muted) !important;
+      -webkit-text-fill-color: var(--ts-muted) !important;
+    }
+
+    ytd-comments yt-icon,
+    ytd-comments svg,
+    ytd-comments path,
+    ytd-comment-view-model yt-icon,
+    ytd-comment-renderer yt-icon {
+      color: var(--ts-text) !important;
+      fill: currentColor !important;
+    }
+
+    /* WATCH ACTIONS */
+
+    ytd-watch-metadata #actions button,
+    ytd-watch-metadata #actions .yt-spec-button-shape-next,
+    ytd-menu-renderer button,
+    ytd-menu-renderer .yt-spec-button-shape-next {
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+      --yt-spec-button-chip-background: var(--ts-surface-2) !important;
+    }
+
+    ytd-watch-metadata #actions svg,
+    ytd-watch-metadata #actions path,
+    ytd-menu-renderer svg,
+    ytd-menu-renderer path {
+      color: var(--ts-text) !important;
+      fill: currentColor !important;
+    }
+
+    /* MENUS AND DIALOGS */
+
+    tp-yt-paper-dialog,
+    ytd-popup-container,
+    ytd-popup-container tp-yt-paper-dialog,
+    ytd-popup-container tp-yt-paper-listbox,
+    ytd-popup-container tp-yt-paper-item,
+    ytd-menu-popup-renderer,
+    ytd-menu-popup-renderer tp-yt-paper-listbox,
+    ytd-menu-service-item-renderer,
+    ytd-menu-navigation-item-renderer,
+    ytd-multi-page-menu-renderer,
+    ytd-notification-renderer,
+    yt-sheet-view-model,
+    yt-contextual-sheet-layout,
+    .yt-list-item-view-model,
+    .yt-list-item-view-model__container {
+      --paper-dialog-background-color: var(--ts-surface) !important;
+      background: var(--ts-surface) !important;
+      background-color: var(--ts-surface) !important;
+      color: var(--ts-text) !important;
+    }
+
+    :is(
+      ytd-menu-service-item-renderer,
+      ytd-menu-navigation-item-renderer,
+      ytd-popup-container tp-yt-paper-item,
+      yt-sheet-view-model,
+      yt-contextual-sheet-layout,
+      .yt-list-item-view-model
+    ) :is(yt-formatted-string, .yt-core-attributed-string) {
+      color: var(--ts-text) !important;
+    }
+
+    ytd-menu-service-item-renderer:hover,
+    ytd-menu-navigation-item-renderer:hover,
+    ytd-popup-container tp-yt-paper-item:hover,
+    .yt-list-item-view-model:hover {
+      background: var(--ts-hover) !important;
+      background-color: var(--ts-hover) !important;
+    }
+
+    ytd-menu-service-item-renderer yt-icon,
+    ytd-menu-navigation-item-renderer yt-icon,
+    ytd-popup-container yt-icon,
+    yt-sheet-view-model yt-icon,
+    yt-contextual-sheet-layout yt-icon {
+      color: var(--ts-text) !important;
+      fill: currentColor !important;
+    }
+
+    /* RECOMMENDED VIDEOS */
+
+    ytd-watch-next-secondary-results-renderer #video-title,
+    ytd-compact-video-renderer #video-title,
+    ytd-compact-video-renderer #video-title-link,
+    ytd-compact-video-renderer #channel-name,
+    ytd-compact-video-renderer #channel-name a {
+      color: var(--ts-accent) !important;
+      -webkit-text-fill-color: var(--ts-accent) !important;
+    }
+
+    ytd-compact-video-renderer #metadata-line,
+    ytd-compact-video-renderer #metadata-line span {
+      color: var(--ts-muted) !important;
+      -webkit-text-fill-color: var(--ts-muted) !important;
+    }
+
+    /* COMMON BUTTONS */
+
+    .yt-spec-button-shape-next--tonal,
+    .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--tonal,
+    ytd-toggle-button-renderer,
+    ytd-button-renderer {
+      --yt-spec-button-chip-background: var(--ts-surface-2) !important;
+    }
+
+    /* PLAYER PROGRESS */
+
+    .ytp-play-progress,
+    .ytp-play-progress.ytp-swatch-background-color,
+    .ytp-swatch-background-color,
+    .ytp-swatch-background-color-secondary {
+      background: var(--ts-accent) !important;
+      background-color: var(--ts-accent) !important;
+    }
+
+    .ytp-scrubber-button,
+    .ytp-scrubber-button.ytp-swatch-background-color {
+      background: var(--ts-accent) !important;
+      background-color: var(--ts-accent) !important;
+      border-color: var(--ts-accent) !important;
+    }
+
+    .ytp-progress-bar-container:hover .ytp-play-progress,
+    .ytp-progress-bar-container:hover .ytp-scrubber-button,
+    .ytp-chapter-hover-container:hover .ytp-play-progress {
+      background-color: var(--ts-accent-2) !important;
+    }
+
+    ::selection {
+      background: var(--ts-accent) !important;
+      color: var(--ts-chip-selected-text) !important;
+    }
+
+    /* TEMPEST SWITCHER BUTTON */
+
+    #${CONFIG.buttonId} {
+      position: fixed;
+      z-index: 2147483646;
+      right: var(--ts-button-right);
+      bottom: var(--ts-button-bottom);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-height: 42px;
+      padding: 0 16px;
+      border: 1px solid var(--ts-accent) !important;
+      border-radius: 999px;
+      background: var(--ts-surface) !important;
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+      font: 600 13px Roboto, Arial, sans-serif;
+      box-shadow:
+        0 4px 18px rgba(0,0,0,.22),
+        0 0 0 1px rgba(255,255,255,.025);
+      cursor: var(--ts-cursor-pointer, pointer);
+      user-select: none;
+      transition:
+        background-color .2s ease,
+        border-color .2s ease,
+        transform .2s ease,
+        box-shadow .2s ease;
+    }
+
+    #${CONFIG.buttonId}:hover {
+      background: var(--ts-hover) !important;
+      box-shadow:
+        0 6px 24px rgba(0,0,0,.3),
+        0 0 12px var(--ts-glow);
+      transform: translateY(-2px);
+    }
+
+    #${CONFIG.buttonId}:active {
+      transform: scale(.97);
+    }
+
+    #${CONFIG.buttonId}:focus-visible {
+      outline: 3px solid var(--ts-accent-2) !important;
+      outline-offset: 4px;
+    }
+
+    #${CONFIG.buttonId}[aria-expanded="true"] {
+      border-color: var(--ts-accent-2) !important;
+      box-shadow: 0 0 15px var(--ts-glow);
+    }
+
+    /* TEMPEST THEME MENU */
+
+    #${CONFIG.menuId} {
+      position: fixed;
+      z-index: 2147483647;
+      right: var(--ts-button-right);
+      bottom: calc(var(--ts-button-bottom) + 54px);
+      width: 300px;
+      max-width: calc(100vw - 32px);
+      padding: 14px;
+      border: 1px solid var(--ts-border);
+      border-radius: 18px;
+      background: var(--ts-surface);
+      color: var(--ts-text);
+      box-shadow:
+        0 12px 40px rgba(0,0,0,.32),
+        0 0 24px var(--ts-glow);
+      font-family: Roboto, Arial, sans-serif;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transform-origin: bottom right;
+      transition:
+        opacity .18s ease,
+        transform .18s ease;
+    }
+
+    #${CONFIG.menuId}[hidden] {
+      display: none !important;
+    }
+
+    #${CONFIG.menuId}.ts-menu-closing {
+      opacity: 0;
+      transform: translateY(8px) scale(.97);
+    }
+
+    .ts-menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 2px 12px;
+      border-bottom: 1px solid var(--ts-border);
+      margin-bottom: 12px;
+    }
+
+    .ts-menu-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ts-menu-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .3px;
+      color: var(--ts-text);
+    }
+
+    .ts-menu-subtitle {
+      font-size: 11px;
+      color: var(--ts-muted);
+    }
+
+    .ts-menu-close {
+      width: 30px;
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--ts-border);
+      border-radius: 9px;
+      background: var(--ts-surface-2);
+      color: var(--ts-text);
+      font-size: 17px;
+      cursor: var(--ts-cursor-pointer, pointer);
+    }
+
+    .ts-menu-close:hover {
+      background: var(--ts-hover);
+    }
+
+    /* Con 26 temas la lista se desplaza dentro del menú. El padding deja
+       sitio al contorno de foco y a la animación de hover. */
+    .ts-theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: min(400px, calc(100vh - 230px));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 4px 6px 6px 4px;
+      margin: -4px -6px -6px -4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ts-hover) transparent;
+    }
+
+    .ts-theme-series {
+      grid-column: 1 / -1;
+      margin: 6px 2px -2px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--ts-muted);
+    }
+
+    .ts-theme-series:first-child {
+      margin-top: 0;
+    }
+
+    .ts-theme-swatches {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ts-theme-swatch {
+      width: 18px;
+      height: 6px;
+      border-radius: 3px;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.12);
+    }
+
+    .ts-theme-option {
+      position: relative;
+      min-width: 0;
+      min-height: 52px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 5px;
+      padding: 9px 10px;
+      border: 1px solid var(--ts-border);
+      border-radius: 12px;
+      background: var(--ts-surface-2);
+      color: var(--ts-text);
+      text-align: left;
+      cursor: var(--ts-cursor-pointer, pointer);
+      transition:
+        background-color .18s ease,
+        border-color .18s ease,
+        transform .18s ease;
+    }
+
+    .ts-theme-option:hover {
+      background: var(--ts-hover);
+      transform: translateY(-2px);
+    }
+
+    .ts-theme-option:focus-visible {
+      outline: 2px solid var(--ts-accent-2);
+      outline-offset: 3px;
+    }
+
+    .ts-theme-option[aria-checked="true"] {
+      border: 1.5px solid var(--ts-accent);
+      box-shadow: 0 0 12px var(--ts-glow);
+    }
+
+    .ts-theme-option-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .ts-theme-check {
+      position: absolute;
+      top: 7px;
+      right: 8px;
+      color: var(--ts-accent);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .ts-menu-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--ts-border);
+      font-size: 10px;
+      color: var(--ts-muted);
+    }
+
+    .ts-menu-footer strong {
+      color: var(--ts-accent);
+      font-weight: 600;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #${CONFIG.buttonId},
+      #${CONFIG.menuId},
+      .ts-theme-option {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #${CONFIG.buttonId} {
+        right: 12px;
+        bottom: 12px;
+      }
+
+      #${CONFIG.menuId} {
+        right: 12px;
+        bottom: 64px;
+      }
+    }
+  `;
+
+  /* =========================
+     THEME VARIABLES
+     ========================= */
+
+  function rememberOriginalVariables() {
+    const root = document.documentElement;
+
+    CSS_VARIABLES.forEach(name => {
+      if (originalVariables.has(name)) return;
+
+      originalVariables.set(name, {
+        value: root.style.getPropertyValue(name),
+        priority: root.style.getPropertyPriority(name)
+      });
+    });
+  }
+
+  function setThemeVariables(themeName) {
+    const theme = THEMES[themeName];
+    if (!theme) return;
+
+    const root = document.documentElement;
+
+    const variables = {
+      '--ts-bg': theme.bg,
+      '--ts-surface': theme.surface,
+      '--ts-surface-2': theme.surface2,
+      '--ts-hover': theme.hover,
+      '--ts-border': theme.border,
+      '--ts-text': theme.text,
+      '--ts-muted': theme.muted,
+      '--ts-accent': theme.accent,
+      '--ts-accent-2': theme.accent2,
+      '--ts-chip-bg': theme.chipBg,
+      '--ts-chip-text': theme.chipText,
+      '--ts-chip-selected-bg': theme.chipSelectedBg,
+      '--ts-chip-selected-text': theme.chipSelectedText,
+      '--ts-glow': theme.accent + '35',
+      '--ts-button-right': CONFIG.buttonOffset.right,
+      '--ts-button-bottom': CONFIG.buttonOffset.bottom,
+      ...getCursorVariables(theme)
+    };
+
+    Object.entries(variables).forEach(([name, value]) => {
+      root.style.setProperty(name, value);
+    });
+  }
+
+  /* =========================
+     STYLE INSTALLATION
+     ========================= */
+
+  function installStyle() {
+    styleElement = document.getElementById(CONFIG.styleId);
+
+    if (!styleElement) {
+      styleElement = document.createElement('style');
+      styleElement.id = CONFIG.styleId;
+      styleElement.textContent = STATIC_CSS;
+      document.documentElement.appendChild(styleElement);
+      ownsStyle = true;
+    }
+  }
+
+  /* =========================
+     THEME SELECTION & CYCLING
+     ========================= */
+
+  function selectTheme(name) {
+    if (!Object.prototype.hasOwnProperty.call(THEMES, name)) {
+      return;
+    }
+
+    currentTheme = name;
+    setThemeVariables(name);
+    saveTheme(name);
+    updateButton();
+    updateMenu();
+
+    if (CONFIG.closeOnSelect) {
+      closeMenu(true);
+    }
+  }
+
+  function cycleTheme() {
+    const currentIndex = THEME_NAMES.indexOf(currentTheme);
+    const nextIndex = (currentIndex + 1) % THEME_NAMES.length;
+    selectTheme(THEME_NAMES[nextIndex]);
+  }
+
+  /* =========================
+     BUTTON
+     ========================= */
+
+  function createButton() {
+    // Un botón huérfano (p. ej. de una versión anterior) no tiene nuestros
+    // listeners: se reemplaza en vez de adoptarlo.
+    const stale = document.getElementById(CONFIG.buttonId);
+    if (stale) stale.remove();
+
+    button = document.createElement('button');
+    button.id = CONFIG.buttonId;
+    button.type = 'button';
+
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', CONFIG.menuId);
+
+    button.addEventListener('click', toggleMenu);
+    document.body.appendChild(button);
+  }
+
+  function updateButton() {
+    if (!button) return;
+
+    const theme = THEMES[currentTheme];
+
+    button.textContent = `${theme.icon} ${currentTheme}  ▾`;
+    button.title = `Tempest Switcher: ${currentTheme} (Presiona N para cambiar)`;
+
+    button.setAttribute(
+      'aria-label',
+      `Tema actual: ${currentTheme}. Abrir selector de temas.`
+    );
+  }
+
+  /* =========================
+     MENU
+     ========================= */
+
+  function createMenu() {
+    const stale = document.getElementById(CONFIG.menuId);
+    if (stale) stale.remove();
+
+    menu = document.createElement('div');
+    menu.id = CONFIG.menuId;
+    menu.hidden = true;
+
+    menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-label', 'Seleccionar tema');
+
+    const header = document.createElement('div');
+    header.className = 'ts-menu-header';
+
+    const brand = document.createElement('div');
+    brand.className = 'ts-menu-brand';
+
+    const title = document.createElement('div');
+    title.className = 'ts-menu-title';
+    title.textContent = 'TEMPEST SWITCHER';
+
+    const subtitle = document.createElement('div');
+    subtitle.className = 'ts-menu-subtitle';
+    subtitle.textContent = 'Selecciona tu universo';
+
+    brand.append(title, subtitle);
+
+    const closeButton = document.createElement('button');
+    closeButton.className = 'ts-menu-close';
+    closeButton.type = 'button';
+    closeButton.textContent = '×';
+    closeButton.setAttribute('aria-label', 'Cerrar selector');
+
+    closeButton.addEventListener('click', () => closeMenu(true));
+
+    header.append(brand, closeButton);
+
+    const grid = document.createElement('div');
+    grid.className = 'ts-theme-grid';
+    grid.setAttribute('role', 'radiogroup');
+    grid.setAttribute('aria-label', 'Temas disponibles');
+
+    let lastSeries = null;
+
+    THEME_NAMES.forEach(name => {
+      const theme = THEMES[name];
+
+      // Un título por serie, cuando cambia respecto al tema anterior.
+      if (theme.series && theme.series !== lastSeries) {
+        const seriesTitle = document.createElement('div');
+        seriesTitle.className = 'ts-theme-series';
+        seriesTitle.setAttribute('aria-hidden', 'true');
+        seriesTitle.textContent = theme.series;
+        grid.appendChild(seriesTitle);
+        lastSeries = theme.series;
+      }
+
+      const option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'ts-theme-option';
+      option.dataset.theme = name;
+      option.setAttribute('role', 'radio');
+
+      const optionName = document.createElement('span');
+      optionName.className = 'ts-theme-option-name';
+
+      const icon = document.createElement('span');
+      icon.textContent = theme.icon;
+
+      const label = document.createElement('span');
+      label.textContent = name;
+
+      optionName.append(icon, label);
+
+      // Vista previa: fondo, color principal y secundario del tema.
+      const swatches = document.createElement('span');
+      swatches.className = 'ts-theme-swatches';
+      swatches.setAttribute('aria-hidden', 'true');
+
+      [theme.bg, theme.accent, theme.accent2].forEach(color => {
+        const swatch = document.createElement('span');
+        swatch.className = 'ts-theme-swatch';
+        swatch.style.background = color;
+        swatches.appendChild(swatch);
+      });
+
+      if (theme.series) {
+        option.setAttribute('aria-label', `${name} (${theme.series})`);
+      }
+
+      const check = document.createElement('span');
+      check.className = 'ts-theme-check';
+      check.textContent = '✓';
+      check.setAttribute('aria-hidden', 'true');
+
+      option.append(optionName, swatches, check);
+      grid.appendChild(option);
+    });
+
+    const footer = document.createElement('div');
+    footer.className = 'ts-menu-footer';
+
+    const version = document.createElement('span');
+    version.textContent = `TEMPEST V${VERSION}`;
+
+    const active = document.createElement('strong');
+    active.className = 'ts-menu-active';
+
+    footer.append(version, active);
+
+    menu.append(header, grid, footer);
+    menu.addEventListener('click', handleMenuClick);
+
+    document.body.appendChild(menu);
+    updateMenu();
+  }
+
+  function handleMenuClick(event) {
+    const option = event.target.closest('[data-theme]');
+
+    if (!option || !menu.contains(option)) return;
+
+    selectTheme(option.dataset.theme);
+  }
+
+  function updateMenu() {
+    if (!menu) return;
+
+    menu.querySelectorAll('[data-theme]').forEach(option => {
+      const selected = option.dataset.theme === currentTheme;
+
+      option.setAttribute('aria-checked', String(selected));
+      option.tabIndex = selected ? 0 : -1;
+
+      const check = option.querySelector('.ts-theme-check');
+
+      if (check) {
+        check.style.visibility = selected ? 'visible' : 'hidden';
+      }
+    });
+
+    const active = menu.querySelector('.ts-menu-active');
+
+    if (active) {
+      active.textContent = `${THEMES[currentTheme].icon} ${currentTheme}`;
+    }
+  }
+
+  /* =========================
+     MENU OPEN / CLOSE
+     ========================= */
+
+  function cancelPendingClose() {
+    if (closeTimer !== null) {
+      clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+
+    if (closeTransition) {
+      closeTransition.element.removeEventListener(
+        'transitionend',
+        closeTransition.handler
+      );
+      closeTransition = null;
+    }
+  }
+
+  function isMenuClosing() {
+    return Boolean(menu && menu.classList.contains('ts-menu-closing'));
+  }
+
+  function openMenu() {
+    if (!menu || !button) return;
+
+    // Si el menú se está cerrando, un nuevo clic lo reabre en vez de ignorarse.
+    if (!menu.hidden && !isMenuClosing()) return;
+
+    cancelPendingClose();
+
+    menu.hidden = false;
+    menu.classList.remove('ts-menu-closing');
+    button.setAttribute('aria-expanded', 'true');
+
+    updateMenu();
+
+    const selected = menu.querySelector(
+      `[data-theme="${currentTheme}"]`
+    );
+
+    if (selected) selected.focus();
+  }
+
+  function closeMenu(returnFocus = false) {
+    if (!menu || menu.hidden) return;
+
+    if (isMenuClosing()) {
+      if (returnFocus) button.focus();
+      return;
+    }
+
+    cancelPendingClose();
+    button.setAttribute('aria-expanded', 'false');
+
+    if (
+      CONFIG.animation &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const closingMenu = menu;
+
+      closingMenu.classList.add('ts-menu-closing');
+
+      const finish = () => {
+        if (!closingMenu.classList.contains('ts-menu-closing')) return;
+
+        cancelPendingClose();
+        closingMenu.hidden = true;
+        closingMenu.classList.remove('ts-menu-closing');
+      };
+
+      // transitionend burbujea desde los hijos: solo cuenta el del propio menú.
+      const handler = event => {
+        if (event.target === closingMenu) finish();
+      };
+
+      closingMenu.addEventListener('transitionend', handler);
+      closeTransition = { element: closingMenu, handler };
+      closeTimer = setTimeout(finish, 260);
+    } else {
+      menu.hidden = true;
+      menu.classList.remove('ts-menu-closing');
+    }
+
+    if (returnFocus) button.focus();
+  }
+
+  function toggleMenu() {
+    if (!menu) return;
+
+    if (menu.hidden || isMenuClosing()) {
+      openMenu();
+    } else {
+      closeMenu(false);
+    }
+  }
+
+  /* =========================
+     GLOBAL INTERACTIONS & HOTKEY
+     ========================= */
+
+  function handleOutsideClick(event) {
+    if (!menu || menu.hidden) return;
+
+    if (
+      menu.contains(event.target) ||
+      (button && button.contains(event.target))
+    ) {
+      return;
+    }
+
+    closeMenu(false);
+  }
+
+  function isEditableElement(element) {
+    if (!element || !element.tagName) return false;
+
+    const tagName = element.tagName.toLowerCase();
+
+    return (
+      tagName === 'input' ||
+      tagName === 'textarea' ||
+      tagName === 'select' ||
+      element.isContentEditable === true ||
+      element.getAttribute('contenteditable') === 'true' ||
+      element.getAttribute('role') === 'textbox'
+    );
+  }
+
+  // composedPath()[0] llega hasta el elemento real aunque esté dentro de un
+  // Shadow DOM; event.target / document.activeElement solo darían el "host".
+  function getEventOrigin(event) {
+    return event && typeof event.composedPath === 'function'
+      ? event.composedPath()[0]
+      : (event ? event.target : null);
+  }
+
+  function isInputFocused(event) {
+    return (
+      isEditableElement(getEventOrigin(event)) ||
+      isEditableElement(document.activeElement)
+    );
+  }
+
+  function isInsideSwitcher(node) {
+    if (!node) return false;
+
+    return Boolean(
+      (menu && menu.contains(node)) ||
+      (button && button.contains(node))
+    );
+  }
+
+  // Navegación con flechas dentro del selector (patrón radiogroup).
+  function handleMenuNavigation(event) {
+    const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
+
+    if (!keys.includes(event.key)) return false;
+    if (!menu.contains(document.activeElement)) return false;
+
+    const options = Array.from(menu.querySelectorAll('.ts-theme-option'));
+    if (!options.length) return false;
+
+    event.preventDefault();
+
+    const currentIndex = options.indexOf(document.activeElement);
+    let nextIndex;
+
+    if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = options.length - 1;
+    } else if (currentIndex === -1) {
+      nextIndex = Math.max(0, THEME_NAMES.indexOf(currentTheme));
+    } else {
+      const step = (event.key === 'ArrowDown' || event.key === 'ArrowRight') ? 1 : -1;
+      nextIndex = (currentIndex + step + options.length) % options.length;
+    }
+
+    options[nextIndex].focus();
+    return true;
+  }
+
+  // Se registra en fase de captura sobre window, así se ejecuta antes que
+  // los atajos de YouTube. stopPropagation() evita que las teclas que usa el
+  // selector (flechas, Escape, N…) lleguen además al reproductor; no impide
+  // la acción por defecto, así que Enter/Espacio siguen pulsando el botón.
+  function handleKeyboard(event) {
+    const inSwitcher = isInsideSwitcher(getEventOrigin(event));
+
+    // Si el menú está abierto y presiona Escape o Tab
+    if (menu && !menu.hidden) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closeMenu(true);
+        return;
+      }
+
+      if (event.key === 'Tab') {
+        closeMenu(false);
+        return;
+      }
+
+      if (handleMenuNavigation(event)) {
+        event.stopPropagation();
+        return;
+      }
+    }
+
+    // Atajo para alternar temas (N)
+    // Shift queda excluido: Shift+N es "siguiente video" en YouTube.
+    if (
+      event.key &&
+      event.key.toLowerCase() === CONFIG.shortcutKey.toLowerCase() &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.repeat &&
+      !event.isComposing &&
+      !isInputFocused(event)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      cycleTheme();
+      return;
+    }
+
+    // Con el foco en el botón o en el menú, el resto de teclas (Espacio, K,
+    // J, L, F…) no debe disparar los atajos de YouTube.
+    if (inSwitcher && event.key !== 'Tab') {
+      event.stopPropagation();
+    }
+  }
+
+  /* =========================
+     TAB SYNC
+     ========================= */
+
+  // El evento "storage" solo se dispara en las OTRAS pestañas.
+  function handleStorage(event) {
+    if (event.key !== CONFIG.storageKey) return;
+
+    const name = event.newValue;
+
+    if (
+      !Object.prototype.hasOwnProperty.call(THEMES, name) ||
+      name === currentTheme
+    ) {
+      return;
+    }
+
+    currentTheme = name;
+    setThemeVariables(name);
+    updateButton();
+    updateMenu();
+  }
+
+  /* =========================
+     FULLSCREEN
+     ========================= */
+
+  function isFullscreen() {
+    const nativeFullscreen = Boolean(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement
+    );
+
+    const youtubeFullscreen = Boolean(
+      document.querySelector(
+        'ytd-watch-flexy[fullscreen], ytd-watch-flexy[is-fullscreen]'
+      )
+    );
+
+    return nativeFullscreen || youtubeFullscreen;
+  }
+
+  function updateFullscreenState() {
+    if (!button || !menu) return;
+
+    const fullscreen = isFullscreen();
+
+    button.style.display = fullscreen ? 'none' : '';
+
+    if (fullscreen) closeMenu(false);
+  }
+
+  function queueFullscreenUpdate() {
+    if (animationFrame !== null || destroyed) return;
+
+    animationFrame = requestAnimationFrame(() => {
+      animationFrame = null;
+      updateFullscreenState();
+    });
+  }
+
+  /* =========================
+     YOUTUBE NAVIGATION
+     ========================= */
+
+  function handleYouTubeNavigation() {
+    if (destroyed) return;
+
+    if (!document.getElementById(CONFIG.styleId)) {
+      styleElement = null;
+      ownsStyle = false;
+      installStyle();
+      setThemeVariables(currentTheme);
+    }
+
+    if (!document.getElementById(CONFIG.buttonId)) {
+      button = null;
+      createButton();
+      updateButton();
+    }
+
+    if (!document.getElementById(CONFIG.menuId)) {
+      menu = null;
+      createMenu();
+    }
+
+    queueFullscreenUpdate();
+    queueSurfaceScan(document.querySelector('ytd-app'));
+  }
+
+  /* =========================
+     LIGHT SURFACE DETECTOR
+     ========================= */
+
+  // Busca elementos grandes con fondo claro (las tarjetas blancas que
+  // YouTube no pinta con sus tokens) y los marca para oscurecerlos. Dentro
+  // de ellos, marca los textos que quedan oscuros sobre el fondo nuevo.
+  // Trabaja en ratos libres del navegador (requestIdleCallback) para no
+  // frenar el scroll.
+
+  const SURFACE_SKIP = `.html5-video-player, #${CONFIG.buttonId}, #${CONFIG.menuId}`;
+
+  let surfaceObserver = null;
+  let surfaceTimer = null;
+  let surfaceIdle = null;
+  const surfaceRoots = new Set();
+  let surfacePending = [];
+
+  const requestIdle = typeof window.requestIdleCallback === 'function'
+    ? callback => window.requestIdleCallback(callback, { timeout: 1000 })
+    : callback => setTimeout(
+      () => callback({ didTimeout: true, timeRemaining: () => 8 }),
+      32
+    );
+
+  const cancelIdle = typeof window.cancelIdleCallback === 'function'
+    ? handle => window.cancelIdleCallback(handle)
+    : handle => clearTimeout(handle);
+
+  function parseColor(value) {
+    const match = value && value.match(/^rgba?\(([^)]+)\)$/);
+    if (!match) return null;
+
+    const parts = match[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (parts.length < 3 || parts.some(Number.isNaN)) return null;
+
+    return {
+      r: parts[0],
+      g: parts[1],
+      b: parts[2],
+      a: parts.length > 3 ? parts[3] : 1
+    };
+  }
+
+  function luminance({ r, g, b }) {
+    const channel = value => {
+      const v = value / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  }
+
+  function isLightSurface(element) {
+    const style = getComputedStyle(element);
+    const bg = parseColor(style.backgroundColor);
+
+    if (!bg || bg.a < 0.85) return false;
+    if (luminance(bg) < CONFIG.lightSurfaceFix.minLuminance) return false;
+    if (style.backgroundImage && style.backgroundImage !== 'none') return false;
+
+    const rect = element.getBoundingClientRect();
+
+    return (
+      rect.width >= CONFIG.lightSurfaceFix.minWidth &&
+      rect.height >= CONFIG.lightSurfaceFix.minHeight
+    );
+  }
+
+  function hasOwnText(element) {
+    for (const node of element.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  // Texto oscuro cuyo fondo real (el primer fondo opaco hacia arriba,
+  // como mucho hasta la tarjeta) ahora es oscuro: no se leería.
+  function hasUnreadableText(element, island) {
+    if (element.hasAttribute(DARK_TEXT_ATTR) || !hasOwnText(element)) {
+      return false;
+    }
+
+    const style = getComputedStyle(element);
+    const color = parseColor(style.webkitTextFillColor) || parseColor(style.color);
+
+    if (!color || color.a < 0.3 || luminance(color) > 0.3) return false;
+
+    for (let node = element; node; node = node.parentElement) {
+      const bg = parseColor(getComputedStyle(node).backgroundColor);
+
+      if (bg && bg.a >= 0.5) return luminance(bg) < 0.3;
+      if (node === island) break;
+    }
+
+    return true;
+  }
+
+  function inspectElement(element) {
+    if (!element.isConnected || element.closest(SURFACE_SKIP)) return;
+
+    if (!element.hasAttribute(LIGHT_FIX_ATTR) && isLightSurface(element)) {
+      element.setAttribute(LIGHT_FIX_ATTR, '');
+
+      // Revisa el contenido con el fondo ya oscurecido.
+      element.querySelectorAll('*').forEach(child => surfacePending.push(child));
+      return;
+    }
+
+    const island = element.closest(`[${LIGHT_FIX_ATTR}]`);
+
+    if (island && hasUnreadableText(element, island)) {
+      element.setAttribute(DARK_TEXT_ATTR, '');
+    }
+  }
+
+  function processSurfaces(deadline) {
+    surfaceIdle = null;
+    if (destroyed) return;
+
+    let budget = 800;
+
+    while (
+      surfacePending.length &&
+      budget-- > 0 &&
+      (deadline.didTimeout || deadline.timeRemaining() > 1)
+    ) {
+      inspectElement(surfacePending.pop());
+    }
+
+    if (surfacePending.length) {
+      surfaceIdle = requestIdle(processSurfaces);
+    }
+  }
+
+  function flushSurfaceRoots() {
+    surfaceTimer = null;
+    if (destroyed) return;
+
+    surfaceRoots.forEach(root => {
+      if (!root.isConnected) return;
+
+      surfacePending.push(root);
+      root.querySelectorAll('*').forEach(element => surfacePending.push(element));
+    });
+
+    surfaceRoots.clear();
+
+    if (surfacePending.length && surfaceIdle === null) {
+      surfaceIdle = requestIdle(processSurfaces);
+    }
+  }
+
+  function queueSurfaceScan(root) {
+    if (
+      destroyed ||
+      !CONFIG.lightSurfaceFix.enabled ||
+      !root ||
+      root.nodeType !== Node.ELEMENT_NODE
+    ) {
+      return;
+    }
+
+    surfaceRoots.add(root);
+
+    // Se agrupan los cambios de 300 ms: YouTube añade nodos en ráfagas.
+    if (surfaceTimer === null) {
+      surfaceTimer = setTimeout(flushSurfaceRoots, 300);
+    }
+  }
+
+  function installSurfaceObserver() {
+    if (surfaceObserver || !CONFIG.lightSurfaceFix.enabled) return;
+
+    surfaceObserver = new MutationObserver(mutations => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'attributes') {
+          queueSurfaceScan(mutation.target);
+          continue;
+        }
+
+        mutation.addedNodes.forEach(queueSurfaceScan);
+      }
+    });
+
+    // "hidden": muchas tarjetas se crean ocultas y se muestran después.
+    surfaceObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden']
+    });
+
+    queueSurfaceScan(document.querySelector('ytd-app') || document.body);
+  }
+
+  function removeSurfaceFix() {
+    if (surfaceObserver) {
+      surfaceObserver.disconnect();
+      surfaceObserver = null;
+    }
+
+    if (surfaceTimer !== null) {
+      clearTimeout(surfaceTimer);
+      surfaceTimer = null;
+    }
+
+    if (surfaceIdle !== null) {
+      cancelIdle(surfaceIdle);
+      surfaceIdle = null;
+    }
+
+    surfaceRoots.clear();
+    surfacePending = [];
+
+    document
+      .querySelectorAll(`[${LIGHT_FIX_ATTR}], [${DARK_TEXT_ATTR}]`)
+      .forEach(element => {
+        element.removeAttribute(LIGHT_FIX_ATTR);
+        element.removeAttribute(DARK_TEXT_ATTR);
+      });
+  }
+
+  /* =========================
+     FULLSCREEN OBSERVER
+     ========================= */
+
+  function installFullscreenObserver() {
+    if (fullscreenObserver) return;
+
+    fullscreenObserver = new MutationObserver(() => {
+      queueFullscreenUpdate();
+    });
+
+    fullscreenObserver.observe(document.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['fullscreen', 'is-fullscreen']
+    });
+  }
+
+  /* =========================
+     EVENT REGISTRATION
+     ========================= */
+
+  function registerEvents() {
+    document.addEventListener('fullscreenchange', queueFullscreenUpdate);
+    document.addEventListener('webkitfullscreenchange', queueFullscreenUpdate);
+    document.addEventListener('yt-navigate-finish', handleYouTubeNavigation);
+    document.addEventListener('pointerdown', handleOutsideClick, true);
+    window.addEventListener('keydown', handleKeyboard, true);
+    window.addEventListener('resize', queueFullscreenUpdate);
+    window.addEventListener('storage', handleStorage);
+  }
+
+  /* =========================
+     CLEANUP
+     ========================= */
+
+  function restoreOriginalVariables() {
+    const root = document.documentElement;
+
+    CSS_VARIABLES.forEach(name => {
+      const original = originalVariables.get(name);
+      if (!original) return;
+
+      if (original.value) {
+        root.style.setProperty(name, original.value, original.priority);
+      } else {
+        root.style.removeProperty(name);
+      }
+    });
+  }
+
+  function destroy() {
+    if (destroyed) return;
+
+    destroyed = true;
+
+    document.removeEventListener('fullscreenchange', queueFullscreenUpdate);
+    document.removeEventListener('webkitfullscreenchange', queueFullscreenUpdate);
+    document.removeEventListener('yt-navigate-finish', handleYouTubeNavigation);
+    document.removeEventListener('pointerdown', handleOutsideClick, true);
+    window.removeEventListener('keydown', handleKeyboard, true);
+    window.removeEventListener('resize', queueFullscreenUpdate);
+    window.removeEventListener('storage', handleStorage);
+
+    if (domReadyHandler) {
+      document.removeEventListener('DOMContentLoaded', domReadyHandler);
+      domReadyHandler = null;
+    }
+
+    if (fullscreenObserver) {
+      fullscreenObserver.disconnect();
+      fullscreenObserver = null;
+    }
+
+    if (animationFrame !== null) {
+      cancelAnimationFrame(animationFrame);
+      animationFrame = null;
+    }
+
+    cancelPendingClose();
+    removeSurfaceFix();
+
+    if (button) {
+      button.remove();
+      button = null;
+    }
+
+    if (menu) {
+      menu.remove();
+      menu = null;
+    }
+
+    if (ownsStyle && styleElement) {
+      styleElement.remove();
+    }
+
+    styleElement = null;
+
+    restoreOriginalVariables();
+
+    if (window[INSTANCE_KEY] === instance) {
+      delete window[INSTANCE_KEY];
+    }
+  }
+
+  /* =========================
+     INITIALIZATION
+     ========================= */
+
+  const instance = {
+    destroy,
+    selectTheme,
+    cycleTheme,
+    getCurrentTheme: () => currentTheme
+  };
+
+  window[INSTANCE_KEY] = instance;
+
+  // Estilo y variables solo necesitan <html>, que existe desde el primer
+  // instante: así el tema se aplica antes de que aparezca <body> y no hay
+  // destello con los colores originales de YouTube.
+  function applyTheme() {
+    if (destroyed || !document.documentElement) return;
+
+    rememberOriginalVariables();
+    installStyle();
+    setThemeVariables(currentTheme);
+  }
+
+  // El botón y el menú sí necesitan <body>.
+  function initUI() {
+    if (destroyed || !document.body) return;
+
+    createButton();
+    createMenu();
+
+    updateButton();
+    updateMenu();
+
+    registerEvents();
+    installFullscreenObserver();
+    installSurfaceObserver();
+    updateFullscreenState();
+  }
+
+  applyTheme();
+
+  if (document.body) {
+    initUI();
+  } else {
+    domReadyHandler = () => {
+      domReadyHandler = null;
+      applyTheme();
+      initUI();
+    };
+
+    document.addEventListener(
+      'DOMContentLoaded',
+      domReadyHandler,
+      { once: true }
+    );
+  }
+
+})();

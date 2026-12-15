@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.0.2';
+  const VERSION = '3.1';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -323,20 +323,92 @@
       bg: '#101521', accent: '#E57BC8', accent2: '#8FE3F0'
     }),
 
-    /* --- Shōnen --- */
+    Yami: makeTheme({
+      icon: '🌑', series: 'Black Clover',
+      bg: '#0B0B0E', accent: '#9B87F5', accent2: '#E8C25A'
+    }),
+
+    Magna: makeTheme({
+      icon: '☄️', series: 'Black Clover',
+      bg: '#170E0B', accent: '#FF6A2B', accent2: '#B0B7C3'
+    }),
+
+    Luck: makeTheme({
+      icon: '🌩️', series: 'Black Clover',
+      bg: '#0D1418', accent: '#7FE7FF', accent2: '#FFF07A'
+    }),
+
+    /* --- Jujutsu Kaisen --- */
+    Itadori: makeTheme({
+      icon: '👊', series: 'Jujutsu Kaisen',
+      bg: '#1A1012', accent: '#FF7A8A', accent2: '#E23B3B'
+    }),
+
+    Megumi: makeTheme({
+      icon: '🐺', series: 'Jujutsu Kaisen',
+      bg: '#0C0F18', accent: '#8E8CF0', accent2: '#E6E8F0'
+    }),
+
+    Nobara: makeTheme({
+      icon: '🔨', series: 'Jujutsu Kaisen',
+      bg: '#171009', accent: '#E08A3C', accent2: '#C7CDD6'
+    }),
+
     Gojo: makeTheme({
       icon: '🕶️', series: 'Jujutsu Kaisen',
       bg: '#0B0E1A', accent: '#6FC8FF', accent2: '#B794FF'
     }),
 
+    Sukuna: makeTheme({
+      icon: '👹', series: 'Jujutsu Kaisen',
+      bg: '#0E0809', accent: '#E5384A', accent2: '#C9A27E'
+    }),
+
+    /* --- Dr. Stone --- */
     Senku: makeTheme({
       icon: '🧪', series: 'Dr. Stone',
       bg: '#111711', accent: '#A6E05A', accent2: '#FF6B6B'
     }),
 
+    Chrome: makeTheme({
+      icon: '💎', series: 'Dr. Stone',
+      bg: '#15110D', accent: '#E3A04F', accent2: '#B28DFF'
+    }),
+
+    Kohaku: makeTheme({
+      icon: '🗡️', series: 'Dr. Stone',
+      bg: '#0F1416', accent: '#F2D16B', accent2: '#5FD3E0'
+    }),
+
+    Tsukasa: makeTheme({
+      icon: '🦁', series: 'Dr. Stone',
+      bg: '#14110F', accent: '#E3C29B', accent2: '#A9746E'
+    }),
+
+    Ryusui: makeTheme({
+      icon: '⚓', series: 'Dr. Stone',
+      bg: '#0A1A22', accent: '#E8B04A', accent2: '#3CC6C6'
+    }),
+
+    /* --- My Hero Academia --- */
     Deku: makeTheme({
-      icon: '⚡', series: 'My Hero Academia',
+      icon: '💚', series: 'My Hero Academia',
       bg: '#0B1A19', accent: '#2EC4B6', accent2: '#C6F26E'
+    }),
+
+    Bakugo: makeTheme({
+      icon: '💥', series: 'My Hero Academia',
+      bg: '#121410', accent: '#FFA53A', accent2: '#9BD15A'
+    }),
+
+    Todoroki: makeTheme({
+      icon: '🧊', series: 'My Hero Academia',
+      bg: '#10141C', accent: '#F25C54', accent2: '#9FDFFF'
+    }),
+
+    Uraraka: makeTheme({
+      icon: '🪐', series: 'My Hero Academia',
+      bg: '#1C1419', accent: '#FFA3A3', accent2: '#B8C0FF'
     }),
 
     'All Might': makeTheme({
@@ -344,19 +416,52 @@
       bg: '#0E1630', accent: '#FFD23F', accent2: '#FF4D5E'
     }),
 
+    /* --- Fire Force --- */
     Shinra: makeTheme({
       icon: '🔥', series: 'Fire Force',
       bg: '#140F0C', accent: '#FF8A2A', accent2: '#FFD447'
     }),
 
+    Arthur: makeTheme({
+      icon: '⚔️', series: 'Fire Force',
+      bg: '#0E1020', accent: '#5EA0FF', accent2: '#FFD86B'
+    }),
+
+    /* --- Kimetsu no Yaiba (Demon Slayer) --- */
     Tanjiro: makeTheme({
       icon: '🎴', series: 'Kimetsu no Yaiba',
       bg: '#0D100F', accent: '#3DBE8B', accent2: '#6FB7FF'
     }),
 
+    Nezuko: makeTheme({
+      icon: '🎋', series: 'Kimetsu no Yaiba',
+      bg: '#1A1216', accent: '#FF8DB3', accent2: '#7FC97F'
+    }),
+
+    Zenitsu: makeTheme({
+      icon: '⚡', series: 'Kimetsu no Yaiba',
+      bg: '#17140A', accent: '#FFD447', accent2: '#FF9A3C'
+    }),
+
+    Inosuke: makeTheme({
+      icon: '🐗', series: 'Kimetsu no Yaiba',
+      bg: '#10141A', accent: '#7FA6C9', accent2: '#C49A6C'
+    }),
+
+    /* --- Shingeki no Kyojin --- */
     Eren: makeTheme({
       icon: '🗝️', series: 'Shingeki no Kyojin',
       bg: '#15120E', accent: '#C9A26B', accent2: '#4CB39A'
+    }),
+
+    Mikasa: makeTheme({
+      icon: '🧣', series: 'Shingeki no Kyojin',
+      bg: '#121214', accent: '#E04848', accent2: '#A8B0BA'
+    }),
+
+    Armin: makeTheme({
+      icon: '🐚', series: 'Shingeki no Kyojin',
+      bg: '#0F1520', accent: '#7CC4FF', accent2: '#F2D16B'
     }),
 
     /* --- Soul Eater --- */
@@ -380,12 +485,28 @@
       bg: '#0E0E10', accent: '#FFC93C', accent2: '#F0F0F0'
     }),
 
-    /* --- Otros --- */
+    /* --- Bocchi the Rock! (Kessoku Band) --- */
     Bocchi: makeTheme({
       icon: '🎸', series: 'Bocchi the Rock!',
       bg: '#1E1520', accent: '#FF9CC8', accent2: '#7DB8FF'
     }),
 
+    Nijika: makeTheme({
+      icon: '🥁', series: 'Bocchi the Rock!',
+      bg: '#1A170E', accent: '#FFD94A', accent2: '#FF6B6B'
+    }),
+
+    Ryo: makeTheme({
+      icon: '🎼', series: 'Bocchi the Rock!',
+      bg: '#0F1522', accent: '#4F9FE8', accent2: '#B9C6D8'
+    }),
+
+    Kita: makeTheme({
+      icon: '🎤', series: 'Bocchi the Rock!',
+      bg: '#1E1114', accent: '#FF5D5D', accent2: '#FFC46B'
+    }),
+
+    /* --- Sono Bisque Doll --- */
     Marin: makeTheme({
       icon: '💄', series: 'Sono Bisque Doll',
       bg: '#1A1416', accent: '#FF5C8A', accent2: '#FFD27A'
@@ -1467,6 +1588,46 @@
       color: var(--ts-muted);
     }
 
+    /* Los botones usan display:flex, que ignoraría el atributo hidden. */
+    .ts-theme-option[hidden],
+    .ts-theme-series[hidden],
+    .ts-menu-empty[hidden] {
+      display: none !important;
+    }
+
+    .ts-menu-search {
+      box-sizing: border-box;
+      width: 100%;
+      height: 34px;
+      margin: 0 0 12px;
+      padding: 0 12px;
+      border: 1px solid var(--ts-border) !important;
+      border-radius: 10px;
+      background: var(--ts-bg) !important;
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+      font: 500 12px Roboto, Arial, sans-serif;
+      outline: none;
+    }
+
+    .ts-menu-search::placeholder {
+      color: var(--ts-muted);
+      -webkit-text-fill-color: var(--ts-muted);
+      opacity: 1;
+    }
+
+    .ts-menu-search:focus {
+      border-color: var(--ts-accent) !important;
+      box-shadow: 0 0 0 2px var(--ts-glow);
+    }
+
+    .ts-menu-empty {
+      padding: 18px 4px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--ts-muted);
+    }
+
     .ts-theme-series:first-child {
       margin-top: 0;
     }
@@ -1815,7 +1976,21 @@
 
     footer.append(version, active);
 
-    menu.append(header, grid, footer);
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'ts-menu-search';
+    search.placeholder = 'Buscar personaje o serie…';
+    search.autocomplete = 'off';
+    search.spellcheck = false;
+    search.setAttribute('aria-label', 'Buscar tema');
+    search.addEventListener('input', () => filterThemes(search.value));
+
+    const empty = document.createElement('div');
+    empty.className = 'ts-menu-empty';
+    empty.textContent = 'Ningún tema coincide.';
+    empty.hidden = true;
+
+    menu.append(header, search, grid, empty, footer);
     menu.addEventListener('click', handleMenuClick);
 
     document.body.appendChild(menu);
@@ -1889,6 +2064,11 @@
     button.setAttribute('aria-expanded', 'true');
 
     updateMenu();
+
+    // Cada apertura empieza con la lista completa.
+    const search = menu.querySelector('.ts-menu-search');
+    if (search) search.value = '';
+    filterThemes('');
 
     const selected = menu.querySelector(
       `[data-theme="${currentTheme}"]`
@@ -2006,6 +2186,87 @@
     );
   }
 
+  function getVisibleOptions() {
+    return menu
+      ? Array.from(menu.querySelectorAll('.ts-theme-option:not([hidden])'))
+      : [];
+  }
+
+  // Quita acentos y mayúsculas: "shonen" encuentra "Shōnen".
+  function normalizeSearch(text) {
+    return text
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  // Otros nombres con los que se puede buscar cada serie.
+  const SERIES_ALIASES = {
+    'Tensura': 'tensei shitara slime rimuru tempest',
+    'Las Quintillizas': 'go-toubun no hanayome quintessential quintuplets nakano',
+    'One Piece': 'mugiwara sombrero de paja',
+    'Re:Zero': 'rezero kara hajimeru',
+    'Black Clover': 'toros negros black bulls',
+    'Jujutsu Kaisen': 'jjk',
+    'Dr. Stone': 'dr stone reino de la ciencia',
+    'My Hero Academia': 'boku no hero academia bnha mha',
+    'Fire Force': 'enen no shouboutai',
+    'Kimetsu no Yaiba': 'demon slayer',
+    'Shingeki no Kyojin': 'attack on titan aot snk',
+    'Soul Eater': 'shibusen',
+    'Bocchi the Rock!': 'kessoku band',
+    'Sono Bisque Doll': 'my dress-up darling'
+  };
+
+  // Filtra por nombre o por serie. Los títulos de serie se ocultan si no
+  // queda ningún tema suyo a la vista.
+  function filterThemes(query) {
+    if (!menu) return;
+
+    const needle = normalizeSearch(query);
+    const grid = menu.querySelector('.ts-theme-grid');
+    if (!grid) return;
+
+    let seriesTitle = null;
+    let seriesHasMatch = false;
+    let total = 0;
+
+    const closeSeries = () => {
+      if (seriesTitle) seriesTitle.hidden = !seriesHasMatch;
+    };
+
+    Array.from(grid.children).forEach(child => {
+      if (child.classList.contains('ts-theme-series')) {
+        closeSeries();
+        seriesTitle = child;
+        seriesHasMatch = false;
+        return;
+      }
+
+      if (!child.classList.contains('ts-theme-option')) return;
+
+      const name = child.dataset.theme;
+      const series = (THEMES[name] && THEMES[name].series) || '';
+      const haystack = normalizeSearch(
+        `${name} ${series} ${SERIES_ALIASES[series] || ''}`
+      );
+      const match = !needle || haystack.includes(needle);
+
+      child.hidden = !match;
+
+      if (match) {
+        seriesHasMatch = true;
+        total++;
+      }
+    });
+
+    closeSeries();
+
+    const empty = menu.querySelector('.ts-menu-empty');
+    if (empty) empty.hidden = total > 0;
+  }
+
   // Navegación con flechas dentro del selector (patrón radiogroup).
   function handleMenuNavigation(event) {
     const keys = ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'];
@@ -2013,7 +2274,13 @@
     if (!keys.includes(event.key)) return false;
     if (!menu.contains(document.activeElement)) return false;
 
-    const options = Array.from(menu.querySelectorAll('.ts-theme-option'));
+    const options = getVisibleOptions();
+    const search = menu.querySelector('.ts-menu-search');
+    const inSearch = document.activeElement === search;
+
+    // En el buscador las flechas mueven el cursor del texto; solo
+    // Flecha abajo baja a la lista.
+    if (inSearch && event.key !== 'ArrowDown') return false;
     if (!options.length) return false;
 
     event.preventDefault();
@@ -2021,12 +2288,20 @@
     const currentIndex = options.indexOf(document.activeElement);
     let nextIndex;
 
-    if (event.key === 'Home') {
+    if (inSearch) {
+      nextIndex = 0;
+    } else if (currentIndex === 0 && event.key === 'ArrowUp' && search) {
+      search.focus();
+      return true;
+    } else if (event.key === 'Home') {
       nextIndex = 0;
     } else if (event.key === 'End') {
       nextIndex = options.length - 1;
     } else if (currentIndex === -1) {
-      nextIndex = Math.max(0, THEME_NAMES.indexOf(currentTheme));
+      nextIndex = Math.max(
+        0,
+        options.findIndex(option => option.dataset.theme === currentTheme)
+      );
     } else {
       const step = (event.key === 'ArrowDown' || event.key === 'ArrowRight') ? 1 : -1;
       nextIndex = (currentIndex + step + options.length) % options.length;
@@ -2050,6 +2325,34 @@
         event.stopPropagation();
         closeMenu(true);
         return;
+      }
+
+      const search = menu.querySelector('.ts-menu-search');
+      const inSearch = search && document.activeElement === search;
+
+      // Enter en el buscador elige el primer resultado.
+      if (inSearch && event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const first = getVisibleOptions()[0];
+        if (first) selectTheme(first.dataset.theme);
+        return;
+      }
+
+      // Tab desde el buscador baja a la lista en vez de cerrar el menú.
+      if (inSearch && event.key === 'Tab' && !event.shiftKey) {
+        const options = getVisibleOptions();
+        const target =
+          options.find(option => option.dataset.theme === currentTheme) ||
+          options[0];
+
+        if (target) {
+          event.preventDefault();
+          event.stopPropagation();
+          target.focus();
+          return;
+        }
       }
 
       if (event.key === 'Tab') {

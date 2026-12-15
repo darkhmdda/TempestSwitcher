@@ -15,10 +15,10 @@ También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
 
 - Botón abajo a la derecha: abre el selector de temas.
 - Tecla **N**: pasa al siguiente tema (no se activa mientras escribes).
-- Dentro del menú: flechas para moverte, Enter para elegir, Esc para cerrar.
+- Dentro del menú: escribe para buscar por personaje o serie (también vale "demon slayer", "kessoku", "toros negros"…), Enter elige el primer resultado, flechas para moverte, Esc para cerrar.
 - El tema elegido se guarda y se sincroniza entre pestañas.
 
-## Temas (26)
+## Temas (49)
 
 | Serie | Temas |
 |---|---|
@@ -26,15 +26,15 @@ También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
 | Las Quintillizas | 🎬 Ichika · 🦋 Nino · 🎧 Miku · 🎀 Yotsuba · 🌺 Itsuki |
 | One Piece | 👒 Luffy · 🟢 Zoro |
 | Re:Zero | 💜 Emilia · ❄️ Rem · 🟠 Subaru |
-| Black Clover | 🍀 Asta · 🌊 Noelle |
-| Jujutsu Kaisen | 🕶️ Gojo |
-| Dr. Stone | 🧪 Senku |
-| My Hero Academia | ⚡ Deku · 💪 All Might |
-| Fire Force | 🔥 Shinra |
-| Kimetsu no Yaiba | 🎴 Tanjiro |
-| Shingeki no Kyojin | 🗝️ Eren |
+| Black Clover | 🍀 Asta · 🌊 Noelle · 🌑 Yami · ☄️ Magna · 🌩️ Luck |
+| Jujutsu Kaisen | 👊 Itadori · 🐺 Megumi · 🔨 Nobara · 🕶️ Gojo · 👹 Sukuna |
+| Dr. Stone | 🧪 Senku · 💎 Chrome · 🗡️ Kohaku · 🦁 Tsukasa · ⚓ Ryusui |
+| My Hero Academia | 💚 Deku · 💥 Bakugo · 🧊 Todoroki · 🪐 Uraraka · 💪 All Might |
+| Fire Force | 🔥 Shinra · ⚔️ Arthur |
+| Kimetsu no Yaiba | 🎴 Tanjiro · 🎋 Nezuko · ⚡ Zenitsu · 🐗 Inosuke |
+| Shingeki no Kyojin | 🗝️ Eren · 🧣 Mikasa · 🐚 Armin |
 | Soul Eater | 🎹 Soul · 📕 Maka · ⭐ Black Star · 💀 Death the Kid |
-| Bocchi the Rock! | 🎸 Bocchi |
+| Bocchi the Rock! (Kessoku Band) | 🎸 Bocchi · 🥁 Nijika · 🎼 Ryo · 🎤 Kita |
 | Sono Bisque Doll | 💄 Marin |
 
 ## Añadir un tema

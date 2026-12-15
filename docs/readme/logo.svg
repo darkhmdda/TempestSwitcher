@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Logo de Tempest Switcher">
+  <defs>
+    <linearGradient id="ts-swirl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#36CBE5"/>
+      <stop offset=".55" stop-color="#8BDBF2"/>
+      <stop offset="1" stop-color="#B99AEF"/>
+    </linearGradient>
+    <linearGradient id="ts-drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EDF9FF"/>
+      <stop offset="1" stop-color="#36CBE5"/>
+    </linearGradient>
+  </defs>
+  <path d="M128.00 28.00A100 100 0 1 1 46.08 185.36" stroke="url(#ts-swirl)" stroke-width="18" stroke-linecap="round" fill="none" opacity="1"/>
+  <path d="M192.09 165.00A74 74 0 1 1 121.55 54.28" stroke="url(#ts-swirl)" stroke-width="15" stroke-linecap="round" fill="none" opacity="0.92"/>
+  <path d="M86.43 152.00A48 48 0 1 1 171.50 148.29" stroke="url(#ts-swirl)" stroke-width="12" stroke-linecap="round" fill="none" opacity="0.85"/>
+  <path d="M128 96C128 96 108 120 108 136a20 20 0 0 0 40 0c0-16-20-40-20-40z" fill="url(#ts-drop)"/>
+  <path d="M121 132a8 8 0 0 0 4 9" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" fill="none" opacity=".75"/>
+  <path d="M206 44l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#8BDBF2"/>
+</svg>

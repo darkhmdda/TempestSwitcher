@@ -1,32 +1,259 @@
-# Tempest Switcher
+<div align="center">
 
-Temas de anime para YouTube, con selector flotante, cursores del color de cada tema y compatibilidad con **Ambient Light for YouTube**. Pensado para usarse como script personalizado en **Enhancer for YouTube**.
+<img src="docs/readme/banner.svg" alt="Tempest Switcher: 50 temas de anime. Un clic, o la tecla N, y cambias de universo." width="100%">
 
-## Instalación (Enhancer for YouTube)
+<br>
 
-1. Abre las opciones de Enhancer for YouTube.
-2. En **Script personalizado**, pega todo el contenido de [`tempest-switcher.js`](tempest-switcher.js).
-3. Guarda y recarga YouTube (Ctrl+F5).
-4. **Recomendado:** desactiva el tema propio de Enhancer para que no choque con este.
+<a href="https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar%20el%20script-v3.3-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar el script v3.3"></a>
 
-También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
+<a href="#-licencia"><img src="https://img.shields.io/badge/licencia-por%20definir-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia: por definir"></a>
+<img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
+<img src="https://img.shields.io/badge/dependencias-0-36CBE5?style=flat-square&labelColor=102C3B" alt="Cero dependencias">
+<img src="https://img.shields.io/badge/temas-50-8BDBF2?style=flat-square&labelColor=102C3B" alt="50 temas">
 
-## Uso
+**Un solo archivo que viste la web de videos con los colores de tu personaje favorito.**<br>
+Fondos, botones, chips, cursores y logo: todo cambia a la vez, y todo se sigue leyendo bien.
 
-- Botón abajo a la derecha: abre el selector de temas.
-- Tecla **N**: pasa al siguiente tema (no se activa mientras escribes). Si tienes 2 o más favoritos, recorre solo los favoritos.
-- **Favoritos:** pulsa ☆ en un tema (o la tecla **F** con el tema seleccionado) y aparecerá en la sección ★ Favoritos, arriba del menú.
-- **Buscar:** escribe en el menú para filtrar por personaje o serie (también vale "demon slayer", "kessoku", "toros negros", "gotoubun"…). Enter elige el primer resultado.
-- Teclado dentro del menú: flechas para moverte, Enter para elegir, Esc para cerrar.
-- Los temas están en orden alfabético por serie y, dentro de cada serie, por personaje.
-- El tema y los favoritos se guardan y se sincronizan entre pestañas.
+</div>
 
-## Temas (50)
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## 🖼️ Vitrina
+
+<div align="center">
+<img src="docs/readme/showcase.webp" alt="El selector de Tempest Switcher abierto, con favoritos, búsqueda y el aleatorizador, sobre una página de videos con el tema Rimuru" width="100%">
+<br>
+<sub>El selector con favoritos arriba, el buscador y el aleatorizador encendido. Detrás, la misma página con los temas Nezuko y Gojo.</sub>
+</div>
+
+<br>
+
+<div align="center">
+<img src="docs/readme/themes.webp" alt="Doce capturas de la misma página, cada una con un tema distinto" width="100%">
+<br>
+<sub>La misma página en doce de los cincuenta temas.</sub>
+</div>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## ✨ Lo que lo hace especial
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎨 50 temas, siempre legibles
+Cada tema se genera con 5 colores y el script ajusta el resto para que el texto y los acentos tengan **contraste de al menos 4.5:1**. Ningún tema “bonito pero ilegible”.
+
+</td>
+<td width="50%" valign="top">
+
+### 🎲 Aleatorizador
+Cambia de tema solo cada cierto tiempo, **de 1 minuto a 24 horas**, en orden aleatorio y sin repetir hasta pasar por todos. Se enciende desde el menú o con **R**.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ⭐ Favoritos y buscador
+Marca temas con la estrella o con **F** y aparecen arriba del menú. El buscador entiende nombres de personaje, de serie y alias (“demon slayer”, “kessoku band”…), con o sin acentos.
+
+</td>
+<td valign="top">
+
+### ⌨️ Atajos que no estorban
+**N** siguiente, **B** anterior, **R** aleatorio. Funcionan sin modificadores, nunca mientras escribes, y no llegan al reproductor: los atajos propios de la página siguen intactos.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🖱️ Cursores a juego
+Flecha y mano dibujadas en SVG con el color del tema. Dentro del reproductor se respeta el cursor normal.
+
+</td>
+<td valign="top">
+
+### 🧹 Arregla lo que la página olvida
+Detecta tarjetas y banners que traen su propio fondo blanco y los oscurece, para que no aparezcan “islas” claras con texto que no se lee.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🔄 Sincronizado entre pestañas
+Cambias el tema, los favoritos o el aleatorizador en una pestaña y las demás se actualizan solas. El temporizador es compartido: no cambia dos veces.
+
+</td>
+<td valign="top">
+
+### 📦 Un archivo, cero dependencias
+JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nunca deja dos copias funcionando a la vez.
+
+</td>
+</tr>
+</table>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## 🧭 Qué puedes hacer
+
+| Quiero… | Cómo |
+| :-- | :-- |
+| Abrir el selector | Botón flotante abajo a la derecha |
+| Pasar al siguiente tema | <kbd>N</kbd> |
+| Volver al tema anterior | <kbd>B</kbd> |
+| Encender o apagar el aleatorizador | <kbd>R</kbd> o el interruptor 🎲 del menú |
+| Cambiar cada cuánto cambia | Campo “cada” del menú: minutos u horas (1 min – 24 h) |
+| Guardar un favorito | ☆ en la tarjeta, o <kbd>F</kbd> con el tema enfocado |
+| Buscar un tema | Escribe en el buscador, o empieza a escribir sobre la lista |
+| Moverte por la lista | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Inicio</kbd> <kbd>Fin</kbd>, y <kbd>Enter</kbd> para elegir |
+| Cerrar el menú | <kbd>Esc</kbd> o clic fuera |
+| Usarlo junto a una extensión de luz ambiental | Ya está preparado: en la página del video los fondos se vuelven transparentes para dejar ver el brillo |
+
+> [!TIP]
+> Con 2 o más favoritos, <kbd>N</kbd>, <kbd>B</kbd> y el aleatorizador recorren **solo tus favoritos**. Con <kbd>B</kbd> y el aleatorizador encendido vuelves a los temas que ya salieron.
+
+<details>
+<summary><b>📋 Lista completa de funciones</b></summary>
+
+<br>
+
+**Temas**
+- 50 temas de 14 series, ordenados de la A a la Z por serie y luego por personaje.
+- Cada tema define 16 colores (fondo, superficies, bordes, texto, acentos, chips, brillo…) a partir de 5.
+- Contraste comprobado al crear el tema: acento y texto secundario ≥ 4.5:1 sobre el fondo, chips seleccionados ≥ 4.5:1.
+- El tema se aplica antes de que aparezca la página, sin destello de los colores originales.
+- El logo de la página toma el color del tema y su triángulo de “play” se dibuja con el fondo, aunque cambie el color o el orden de sus piezas.
+- El texto seleccionado usa los colores del tema.
+
+**Selector**
+- Sección de favoritos arriba, ordenada de la A a la Z.
+- Títulos de serie fijos al desplazarte.
+- Buscador sin distinción de acentos ni mayúsculas, con alias de series.
+- Navegación completa con teclado y lectores de pantalla (`radiogroup`, `switch`, `aria-*`).
+- Respeta “reducir movimiento” del sistema.
+
+**Aleatorizador**
+- Intervalo de 1 minuto a 24 horas, en minutos u horas.
+- Orden aleatorio “de bolsa”: no repite un tema hasta haber pasado por todos.
+- Cuenta atrás visible en el menú y 🎲 en el botón mientras está activo.
+- Sobrevive a recargas: si la hora ya pasó, cambia en cuanto vuelves.
+- Un cambio manual reinicia la cuenta.
+
+**Integración con la página**
+- Cursores SVG del color del tema, fuera del reproductor.
+- Oscurece tarjetas y banners con fondo blanco propio.
+- Compatible con extensiones de luz ambiental en la página del video.
+- El botón se oculta en pantalla completa.
+- Se sincroniza entre pestañas (tema, favoritos y aleatorizador).
+- Se puede desactivar del todo con `destroy()`.
+
+</details>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## 🚀 Instalación
+
+Tempest Switcher es un script de JavaScript. Necesitas una extensión del navegador que permita **añadir JavaScript personalizado** a las páginas de videos.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 1 · Copia
+Abre el [script](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js) y cópialo entero.
+
+</td>
+<td width="33%" valign="top">
+
+### 2 · Pega
+Pégalo en la opción de JavaScript personalizado de tu extensión y guarda.
+
+</td>
+<td width="33%" valign="top">
+
+### 3 · Recarga
+Recarga la página: verás el botón 💧 **Rimuru** abajo a la derecha.
+
+</td>
+</tr>
+</table>
+
+Para actualizar, repite los pasos con la versión nueva: el script reemplaza a la copia anterior sin dejar restos, y conservas tu tema, favoritos y aleatorizador.
+
+<details>
+<summary><b>🛠️ Desarrollo</b></summary>
+
+<br>
+
+```bash
+git clone https://github.com/darkhmdda/TempestSwitcher.git
+```
+
+```bash
+cd TempestSwitcher
+```
+
+```bash
+node --check tempest-switcher.js
+```
+
+**Estructura.** Todo vive en `tempest-switcher.js`, dentro de una función autoejecutable:
+
+| Bloque | Qué hace |
+| :-- | :-- |
+| `CONFIG` | Teclas, aleatorizador, cursores, corrección de fondos blancos, posición del botón |
+| `makeTheme()` | Genera un tema completo a partir de 5 datos y corrige el contraste |
+| `THEMES` | Los 50 temas |
+| `STATIC_CSS` | Estilos del tema y del selector |
+| Selector | Menú, favoritos, buscador, teclado |
+| Aleatorizador | Temporizador, orden aleatorio, sincronización |
+| Observadores | Fondos blancos, logo, pantalla completa, navegación |
+
+**Añadir un tema.** Basta con añadir una entrada a `THEMES`:
+
+```js
+Diablo: makeTheme({
+  icon: '😈',
+  series: 'Tensura',
+  bg: '#0C0A0E',      // fondo
+  accent: '#E8BE5A',  // acento principal
+  accent2: '#E0435A'  // acento secundario
+}),
+```
+
+Si un color no tiene suficiente contraste, `makeTheme()` lo aclara u oscurece solo. Con `overrides` puedes fijar a mano cualquiera de los 16 colores.
+
+**Opciones útiles de `CONFIG`:**
+
+| Opción | Por defecto | Para qué |
+| :-- | :-- | :-- |
+| `shortcutKey` | `'n'` | Tecla de siguiente |
+| `shortcutBackKey` | `'b'` | Tecla de anterior |
+| `shortcutRandomKey` | `'r'` | Tecla del aleatorizador |
+| `shortcutCyclesFavorites` | `true` | Con 2+ favoritos, solo favoritos |
+| `randomizer.available` | `true` | `false` lo oculta del todo |
+| `randomizer.defaultMinutes` | `10` | Intervalo inicial |
+| `closeOnSelect` | `true` | Cerrar el menú al elegir |
+| `cursors.enabled` | `true` | Cursores del tema |
+| `lightSurfaceFix.enabled` | `true` | Oscurecer tarjetas blancas |
+
+**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `getCurrentTheme()`, `destroy()`.
+
+</details>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
+## 🎭 Los 50 temas
 
 | Serie | Temas |
-|---|---|
+| :-- | :-- |
 | Black Clover | 🍀 Asta · 🌩️ Luck · ☄️ Magna · 🌊 Noelle · 🌑 Yami |
-| Bocchi the Rock! (Kessoku Band) | 🎸 Bocchi · 🎤 Kita · 🥁 Nijika · 🎼 Ryo |
+| Bocchi the Rock! | 🎸 Bocchi · 🎤 Kita · 🥁 Nijika · 🎼 Ryo |
 | Dr. Stone | 💎 Chrome · 🗡️ Kohaku · ⚓ Ryusui · 🧪 Senku · 🦁 Tsukasa |
 | Fire Force | ⚔️ Arthur · 🔥 Shinra |
 | Jujutsu Kaisen | 🕶️ Gojo · 👊 Itadori · 🐺 Megumi · 🔨 Nobara · 👹 Sukuna |
@@ -40,25 +267,34 @@ También funciona en un gestor de userscripts (Tampermonkey, Violentmonkey).
 | Tensura | 😈 Diablo · 💧 Rimuru |
 | The Quintessential Quintuplets | 🎬 Ichika · 🌺 Itsuki · 🎧 Miku · 🦋 Nino · 🎀 Yotsuba |
 
-## Añadir un tema
+<img src="docs/readme/divider.svg" alt="" width="100%">
 
-Dentro de `THEMES`, en el lugar donde quieras que aparezca:
+## 💠 Identidad visual
 
-```js
-Nombre: makeTheme({
-  icon: '🔥', series: 'Serie',
-  bg: '#140F0C',      // fondo (oscuro)
-  accent: '#FF8A2A',  // color principal: títulos, botones
-  accent2: '#FFD447'  // color secundario: chips, detalles
-}),
-```
+<div align="center">
+<img src="docs/readme/logo.svg" alt="Logo de Tempest Switcher: un remolino con una gota en el centro" width="150">
+<br><br>
+<img src="docs/readme/palette.svg" alt="Paleta: #071B27 fondo, #102C3B superficies, #36CBE5 acento, #8BDBF2 acento 2, #B99AEF lavanda, #EDF9FF texto" width="100%">
+</div>
 
-Los demás colores se calculan solos y se ajustan para que el texto se lea (contraste de al menos 4.5:1). Los temas aparecen en el menú agrupados por `series` y ordenados alfabéticamente solos: no importa dónde los añadas en la lista.
+El logo es un **remolino de tres arcos** —la tormenta que lleva de un universo a otro— alrededor de una **gota**, guiño al tema por defecto, Rimuru. Los colores de fondo, superficies, acentos y texto salen de ese mismo tema; la lavanda `#B99AEF` cierra el degradado del nombre.
 
-## Qué incluye
+<img src="docs/readme/divider.svg" alt="" width="100%">
 
-- Recolorea YouTube usando sus propias variables de color (`--yt-spec-*` y `--yt-sys-color-baseline--*`).
-- Oscurece automáticamente tarjetas que YouTube pinta en blanco (promos de Premium, banners, encuestas).
-- Fondos transparentes en la página del video para que se vea el brillo de Ambient Light.
-- Cursores SVG del color del tema, sin tocar los del reproductor.
-- Logo de YouTube del color del tema (el triángulo de play se detecta por su forma, así que sigue funcionando aunque YouTube cambie sus colores).
+## 📄 Licencia
+
+Este repositorio **todavía no tiene un archivo de licencia**, así que por ahora se aplican los derechos de autor por defecto. Cuando se añada un `LICENSE`, esta sección lo indicará.
+
+Tempest Switcher es un proyecto de fans sin relación con los autores de las series ni con la plataforma de videos. Los nombres de personajes y series pertenecen a sus dueños; el script no incluye imágenes ni material de esas obras.
+
+<br>
+
+<div align="center">
+<img src="docs/readme/logo.svg" alt="" width="56">
+<br>
+<b>Tempest Switcher</b>
+<br>
+<sub>Porque cada maratón merece los colores de su protagonista.</sub>
+<br><br>
+<sub><i>Las capturas usan una página de demostración con videos, canales y miniaturas inventados y generados con código.</i></sub>
+</div>

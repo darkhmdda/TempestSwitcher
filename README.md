@@ -6,7 +6,7 @@
 
 <a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.6-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.6"></a>
 
-<a href="#-licencia"><img src="https://img.shields.io/badge/licencia-por%20definir-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia: por definir"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia MIT"></a>
 <img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
 <img src="https://img.shields.io/badge/dependencias-0-36CBE5?style=flat-square&labelColor=102C3B" alt="Cero dependencias">
 <img src="https://img.shields.io/badge/temas-50-8BDBF2?style=flat-square&labelColor=102C3B" alt="50 temas">
@@ -39,9 +39,9 @@ Fondos, botones, chips, cursores, logo y hasta la luz alrededor del video: todo 
 <br>
 
 <div align="center">
-<img src="docs/readme/ambient.webp" alt="Página de un video con la luz ambiental: el color del video se difumina alrededor del reproductor" width="100%">
+<img src="docs/readme/ambient.webp" alt="Dos ventanas con la luz ambiental: delante la vista de cine, detrás la vista normal; el color del video se difumina alrededor del reproductor" width="100%">
 <br>
-<sub>Luz ambiental: el color del video se derrama por detrás del reproductor y de la columna lateral.</sub>
+<sub>Luz ambiental en la vista de cine (delante) y en la normal (detrás): el color del video se derrama por la página en un degradado suave.</sub>
 </div>
 
 <img src="docs/readme/divider.svg" alt="" width="100%">
@@ -279,6 +279,12 @@ node scripts/sync-extension.mjs
 
 Este último copia `tempest-switcher.js` a `extension/` y pone la versión en el `manifest.json`. Hazlo después de cada cambio; con `--check` solo comprueba que estén al día.
 
+```bash
+node scripts/package-extension.mjs
+```
+
+Genera `dist/tempest-switcher-<versión>.zip` con la carpeta `extension/`, listo para subir a la tienda. Los textos de la ficha y las imágenes están en [`store/`](store/FICHA.md).
+
 **Estructura.** Todo vive en `tempest-switcher.js`, dentro de una función autoejecutable. La extensión solo añade `manifest.json`, los iconos y `boot.js`, que le avisa al script de que corre como extensión.
 
 | Bloque | Qué hace |
@@ -363,7 +369,7 @@ El logo es un **remolino de tres arcos** —la tormenta que lleva de un universo
 
 ## 📄 Licencia
 
-Este repositorio **todavía no tiene un archivo de licencia**, así que por ahora se aplican los derechos de autor por defecto. Cuando se añada un `LICENSE`, esta sección lo indicará.
+Tempest Switcher se publica bajo la [licencia MIT](LICENSE): puedes usarlo, copiarlo, modificarlo y compartirlo libremente, siempre que conserves el aviso de copyright y la licencia.
 
 La extensión no recoge ni envía datos: ver la [política de privacidad](PRIVACY.md).
 

@@ -4,6 +4,7 @@
   /* =========================================================
      -------------------- TEMPEST SWITCHER--------------------
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
+     https://github.com/darkhmdda/TempestSwitcher · Licencia MIT
      ========================================================= */
 
   const VERSION = '3.6';

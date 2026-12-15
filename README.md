@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.5-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.5"></a>
+<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.6-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.6"></a>
 
 <a href="#-licencia"><img src="https://img.shields.io/badge/licencia-por%20definir-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia: por definir"></a>
 <img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
@@ -109,7 +109,7 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 <td valign="top">
 
 ### ✨ Luz ambiental propia
-El color del video se derrama alrededor del reproductor. Tiene su propio panel ⚙ para ajustar intensidad, difuminado, tamaño, suavizado, brillo, contraste, saturación y fluidez, e ignora las franjas negras.
+El color del video se derrama alrededor del reproductor en un degradado suave, también en la vista de cine. Panel ⚙ con vista previa en vivo, y apenas consume: se compone en un lienzo pequeño que el navegador solo estira.
 
 </td>
 <td valign="top">
@@ -171,8 +171,11 @@ El mismo archivo funciona como extensión independiente o pegado en otra extensi
 - Un cambio manual reinicia la cuenta.
 
 **Luz ambiental**
-- Un lienzo de 64 px recibe cada fotograma y el navegador lo agranda y difumina detrás del reproductor.
-- Panel de ajustes con vista previa en vivo: intensidad, difuminado, tamaño, suavizado entre fotogramas, brillo, contraste, saturación y fotogramas por segundo, más un botón para restablecer.
+- Varias capas del mismo fotograma, cada una más grande y difuminada, forman un degradado suave desde el borde del video.
+- Todo se compone en un lienzo de unos 200 px que el navegador solo estira: cuesta lo mismo que tener la luz apagada.
+- Funciona en la vista de cine: aclara la franja negra que la página pone detrás del video y oculta su propio “modo ambiente” para que no se mezclen.
+- Sombra suave alrededor del video y sombra en los textos para que se lean sobre la luz.
+- Panel de ajustes con vista previa en vivo: intensidad, difuminado, tamaño, suavizado entre fotogramas, brillo, contraste, saturación, sombra del video, legibilidad del texto, fotogramas por segundo y calidad (capas), más un botón para restablecer.
 - Ignora las franjas negras de las películas para que la luz tome el color de la imagen.
 - Se puede activar solo en la vista normal, solo en la de cine o en ambas.
 - Solo dibuja cuando cambia el fotograma: en pausa no gasta nada.

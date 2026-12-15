@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.5';
+  const VERSION = '3.6';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -66,6 +66,9 @@
         contrast: 100,   // %
         saturation: 135, // %
         fps: 30,
+        layers: 5,       // Capas de luz (calidad del degradado)
+        videoShadow: 30, // % de sombra alrededor del video
+        textShadow: 50,  // % de sombra en textos sobre la luz
         cropBars: true,  // Ignorar franjas negras del video
         inDefault: true, // En la vista normal
         inTheater: true  // En la vista de cine
@@ -764,8 +767,12 @@
     { key: 'brightness', label: 'Brillo', min: 50, max: 200, step: 1, unit: '%' },
     { key: 'contrast', label: 'Contraste', min: 50, max: 200, step: 1, unit: '%' },
     { key: 'saturation', label: 'Saturación', min: 0, max: 300, step: 1, unit: '%' },
+    { section: 'Página' },
+    { key: 'videoShadow', label: 'Sombra del video', min: 0, max: 100, step: 5, unit: '%' },
+    { key: 'textShadow', label: 'Legibilidad del texto', min: 0, max: 100, step: 5, unit: '%' },
     { section: 'Rendimiento y vistas' },
     { key: 'fps', label: 'Fotogramas por segundo', min: 10, max: 60, step: 5, unit: ' fps' },
+    { key: 'layers', label: 'Calidad (capas de luz)', min: 2, max: 6, step: 1, unit: '' },
     { key: 'cropBars', label: 'Ignorar franjas negras', toggle: true },
     { key: 'inDefault', label: 'En la vista normal', toggle: true },
     { key: 'inTheater', label: 'En la vista de cine', toggle: true }
@@ -1174,9 +1181,62 @@
         display: none !important;
       }
 
+      #ts-ambient-layer.ts-ambient-ready {
+        opacity: var(--ts-ambient-intensity, .85);
+      }
+
+      #ts-ambient-layer {
+        opacity: 0;
+        transition: opacity .6s ease;
+      }
+
       #ts-ambient-layer canvas {
         position: absolute;
-        border-radius: 24px;
+        visibility: hidden;
+      }
+
+      #ts-ambient-layer.ts-ambient-ready canvas {
+        visibility: visible;
+      }
+
+      /* Con la luz encendida también se aclaran los contenedores que YouTube
+         pinta de negro alrededor del reproductor (sobre todo en la vista de
+         cine, donde ocupan todo el ancho y taparían la luz)... */
+      html.ts-ambient-active ytd-watch-flexy :is(
+        #full-bleed-container,
+        #player-full-bleed-container,
+        #player-wide-container,
+        #player-theater-container,
+        #player-container,
+        #ytd-player,
+        .html5-video-player
+      ) {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+
+      /* ...y se oculta el "modo ambiente" propio de YouTube, que se mezclaría
+         con esta luz. */
+      html.ts-ambient-active :is(
+        #cinematics,
+        #cinematics-container,
+        #cinematics-wide-container,
+        #cinematics-full-bleed-container
+      ) {
+        display: none !important;
+      }
+
+      /* Sombra alrededor del video: lo separa de la luz. */
+      html.ts-ambient-active ytd-watch-flexy #movie_player {
+        box-shadow: 0 0 24px rgba(0, 0, 0, calc(var(--ts-ambient-video-shadow, .3) * .8)) !important;
+      }
+
+      /* Textos sobre la luz: una sombra suave los mantiene legibles aunque
+         el video sea muy claro. */
+      html.ts-ambient-active ytd-watch-flexy :is(#below, #secondary, #title, #owner, ytd-watch-metadata) {
+        text-shadow:
+          0 0 3px rgba(0, 0, 0, calc(var(--ts-ambient-text-shadow, .5) * .9)),
+          0 0 10px rgba(0, 0, 0, calc(var(--ts-ambient-text-shadow, .5) * .7));
       }
     ` : ''}
 
@@ -2762,15 +2822,43 @@
   // tiene los fondos transparentes, así que la luz asoma alrededor.
   // Solo se dibuja mientras el video avanza; en pausa apenas gasta.
 
+  // La luz se pinta en varias capas del mismo fotograma, cada una más grande
+  // y más difuminada: así se degrada suave desde el borde del video en vez
+  // de verse como un rectángulo borroso.
+  // La luz son varias "capas" del mismo fotograma, cada una más grande y más
+  // difuminada, que se funden en un degradado suave desde el borde del video.
+  // Todo se pinta en un lienzo PEQUEÑO (unos 200 px de ancho) con el
+  // difuminado de canvas, y el navegador solo lo estira a pantalla: estirar
+  // una imagen ya borrosa no se nota y es casi gratis. Difuminar con CSS
+  // a tamaño de pantalla costaba muchísimo más en cada fotograma.
+  //
+  // size: fracción del "Tamaño" que sobresale cada capa (con 5 capas:
+  // 1, 0.68, 0.42, 0.22, 0.06). Menos capas = degradado algo menos fino.
+  function getAmbientLevels(count) {
+    return Array.from({ length: count }, (_, index) => ({
+      size: index === 0 ? 1 : Math.max(0.04, Math.pow(1 - index / count, 1.45)),
+      opacity: index === 0 ? 1 : Math.max(0.35, 0.65 - index * 0.06)
+    }));
+  }
+
+  let AMBIENT_LEVELS = getAmbientLevels(5);
+
+  const AMBIENT_OUTPUT_WIDTH = 200;
+
   let ambientLayer = null;
-  let ambientCanvas = null;
+  let ambientCanvas = null;   // Fotograma de 64 px (no se muestra)
   let ambientContext = null;
+  let ambientOutput = null;   // Lienzo visible con la luz ya compuesta
+  let ambientOutputContext = null;
+  let ambientGeometry = null; // Dónde va cada capa dentro del lienzo visible
+  let ambientDirty = true;    // Hay que recomponer aunque no cambie el video
   let ambientVideo = null;
   let ambientFrame = null;
   let ambientLastDraw = 0;
   let ambientLastTime = -1;
   let ambientSettle = 0;
   let ambientRect = '';
+  let ambientAdjust = '';
 
   // Franjas negras: se miden en un lienzo aparte, de vez en cuando.
   let barCanvas = null;
@@ -2796,17 +2884,25 @@
   }
 
   function applyAmbientStyle() {
-    if (!ambientCanvas) return;
+    const root = document.documentElement;
 
-    ambientCanvas.style.opacity = String(ambient.intensity / 100);
-    ambientCanvas.style.filter =
-      `blur(${ambient.blur}px) ` +
+    if (AMBIENT_LEVELS.length !== ambient.layers) {
+      AMBIENT_LEVELS = getAmbientLevels(ambient.layers);
+    }
+
+    root.style.setProperty('--ts-ambient-video-shadow', String(ambient.videoShadow / 100));
+    root.style.setProperty('--ts-ambient-text-shadow', String(ambient.textShadow / 100));
+    // La opacidad va en una variable: la capa la usa al terminar el fundido.
+    root.style.setProperty('--ts-ambient-intensity', String(ambient.intensity / 100));
+
+    ambientAdjust =
       `brightness(${ambient.brightness / 100}) ` +
       `contrast(${ambient.contrast / 100}) ` +
       `saturate(${ambient.saturation / 100})`;
 
-    // El tamaño depende de "spread": obliga a recolocar.
+    // Tamaño, difuminado y color cambian la composición: recolocar y repintar.
     ambientRect = '';
+    ambientDirty = true;
   }
 
   function createAmbientLayer() {
@@ -2824,7 +2920,12 @@
     ambientCanvas.height = 36;
     ambientContext = ambientCanvas.getContext('2d', { alpha: false });
 
-    ambientLayer.appendChild(ambientCanvas);
+    ambientOutput = document.createElement('canvas');
+    ambientOutput.width = AMBIENT_OUTPUT_WIDTH;
+    ambientOutput.height = 120;
+    ambientOutputContext = ambientOutput.getContext('2d');
+
+    ambientLayer.appendChild(ambientOutput);
     document.body.prepend(ambientLayer);
     applyAmbientStyle();
     return true;
@@ -2836,6 +2937,9 @@
     ambientLayer = null;
     ambientCanvas = null;
     ambientContext = null;
+    ambientOutput = null;
+    ambientOutputContext = null;
+    ambientGeometry = null;
     ambientRect = '';
   }
 
@@ -2843,6 +2947,7 @@
     ambientLastTime = -1;
     ambientSettle = 0;
     ambientRect = '';
+    ambientDirty = true;
     barCrop = { x: 0, y: 0 };
     barLastCheck = 0;
   }
@@ -2857,10 +2962,14 @@
     resetAmbientVideoState();
     document.documentElement.classList.remove('ts-ambient-active');
 
-    if (ambientLayer) ambientLayer.hidden = true;
+    if (ambientLayer) {
+      ambientLayer.hidden = true;
+      ambientLayer.classList.remove('ts-ambient-ready');
+    }
   }
 
-  // Coloca la luz sobre el rectángulo del video, agrandada por "spread".
+  // Calcula dónde va cada capa. El lienzo visible cubre la capa más grande
+  // más un margen para que su difuminado se apague sin cortarse.
   function positionAmbient(video) {
     const rect = video.getBoundingClientRect();
 
@@ -2874,20 +2983,78 @@
     if (key !== ambientRect) {
       ambientRect = key;
 
-      const spread = ambient.spread / 100;
-      const width = rect.width * spread;
-      const height = rect.height * spread;
+      const extra = ambient.spread / 100 - 1;
+      const strength = ambient.blur / 60; // 60 px = difuminado normal
 
-      Object.assign(ambientCanvas.style, {
-        left: `${rect.left - (width - rect.width) / 2}px`,
-        top: `${rect.top - (height - rect.height) / 2}px`,
-        width: `${width}px`,
-        height: `${height}px`
+      const layers = AMBIENT_LEVELS.map(level => {
+        const scale = 1 + extra * level.size;
+        const width = rect.width * scale;
+        const height = rect.height * scale;
+        // Lo que sobresale esta capa por cada lado, en px de pantalla.
+        const overhang = Math.min(width - rect.width, height - rect.height) / 2;
+
+        return {
+          left: rect.left - (width - rect.width) / 2,
+          top: rect.top - (height - rect.height) / 2,
+          width,
+          height,
+          blur: Math.max(6, overhang * 0.9 + 12) * strength,
+          opacity: level.opacity
+        };
       });
+
+      const outer = layers[0];
+      const margin = Math.max(...layers.map(layer => layer.blur)) * 2.5 + 8;
+      const screen = {
+        left: outer.left - margin,
+        top: outer.top - margin,
+        width: outer.width + margin * 2,
+        height: outer.height + margin * 2
+      };
+      const k = AMBIENT_OUTPUT_WIDTH / screen.width;
+      const outputHeight = Math.max(16, Math.round(screen.height * k));
+
+      if (ambientOutput.height !== outputHeight) ambientOutput.height = outputHeight;
+
+      Object.assign(ambientOutput.style, {
+        left: `${screen.left}px`,
+        top: `${screen.top}px`,
+        width: `${screen.width}px`,
+        height: `${screen.height}px`
+      });
+
+      ambientGeometry = layers.map(layer => ({
+        x: (layer.left - screen.left) * k,
+        y: (layer.top - screen.top) * k,
+        width: layer.width * k,
+        height: layer.height * k,
+        blur: layer.blur * k,
+        opacity: layer.opacity
+      }));
+
+      ambientDirty = true;
     }
 
     ambientLayer.hidden = false;
     return true;
+  }
+
+  // Funde las capas en el lienzo visible, de la más grande a la más pequeña.
+  function composeAmbient() {
+    if (!ambientGeometry || !ambientOutputContext) return;
+
+    const context = ambientOutputContext;
+    context.clearRect(0, 0, ambientOutput.width, ambientOutput.height);
+
+    ambientGeometry.forEach(layer => {
+      context.filter = `blur(${layer.blur.toFixed(2)}px) ${ambientAdjust}`;
+      context.globalAlpha = layer.opacity;
+      context.drawImage(ambientCanvas, layer.x, layer.y, layer.width, layer.height);
+    });
+
+    context.filter = 'none';
+    context.globalAlpha = 1;
+    ambientDirty = false;
   }
 
   // Cuenta filas (o columnas) casi negras desde cada borde. Se usa la menor
@@ -2961,6 +3128,8 @@
     if (changed) {
       ambientSettle = 20;
     } else if (ambientSettle <= 0) {
+      // Video quieto: solo se recompone si cambió el tamaño o un ajuste.
+      if (ambientDirty && ambientLastTime !== -1) composeAmbient();
       return;
     }
 
@@ -2989,8 +3158,17 @@
         : 1 - ambient.smoothing / 100;
       ambientContext.drawImage(video, sx, sy, sw, sh, 0, 0, ambientCanvas.width, ambientCanvas.height);
       ambientContext.globalAlpha = 1;
+      composeAmbient();
+
       ambientLastDraw = now;
       ambientLastTime = video.currentTime;
+
+      // Aparece con un fundido solo cuando ya hay imagen.
+      if (first) {
+        requestAnimationFrame(() => {
+          if (ambientLayer) ambientLayer.classList.add('ts-ambient-ready');
+        });
+      }
     } catch {
       // Videos protegidos u otros casos raros: la luz se queda como estaba.
     }
@@ -4565,6 +4743,8 @@
     if (ambientCheckTimer !== null) clearTimeout(ambientCheckTimer);
     stopAmbientLoop();
     removeAmbientLayer();
+    ['--ts-ambient-video-shadow', '--ts-ambient-text-shadow', '--ts-ambient-intensity']
+      .forEach(name => document.documentElement.style.removeProperty(name));
     removeSurfaceFix();
     document.removeEventListener(CLAIM_EVENT, handleClaim);
 

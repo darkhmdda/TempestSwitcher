@@ -6,20 +6,36 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.2';
+  const VERSION = '3.3';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
     favoritesKey: 'tempest-rebuilt-favorites',
+    randomKey: 'tempest-rebuilt-random',
     styleId: 'tempest-v2-styles',
     buttonId: 'tempest-v2-switcher',
     menuId: 'tempest-v2-menu',
     animation: true,
     closeOnSelect: true,
-    shortcutKey: 'n', // Tecla para alternar temas en orden de secuencia
+    shortcutKey: 'n',     // Siguiente tema (orden A-Z o favoritos)
+    shortcutBackKey: 'b', // Tema anterior
+    shortcutRandomKey: 'r', // Activar o desactivar el aleatorizador
+    // Ninguna de las tres choca con los atajos de YouTube: solo se usan sin
+    // modificadores (Shift+N, Shift+P… siguen siendo de YouTube) y nunca
+    // mientras se escribe en un campo de texto.
     // Con 2 o más favoritos, la tecla N recorre solo los favoritos.
     // Pon false para que recorra siempre todos los temas.
     shortcutCyclesFavorites: true,
+
+    // Aleatorizador: cambia de tema solo, en orden aleatorio, cada cierto
+    // tiempo (de 1 minuto a 24 horas). Se activa desde el menú o con R.
+    // Pon available: false para ocultar la función por completo.
+    randomizer: {
+      available: true,
+      defaultMinutes: 10,
+      minMinutes: 1,
+      maxMinutes: 1440
+    },
 
     buttonOffset: {
       right: '20px',
@@ -640,6 +656,54 @@
   // Favoritos ordenados por nombre de personaje (A-Z), sin agrupar por serie.
   function getFavoriteNames() {
     return [...favorites].sort((a, b) => COLLATOR.compare(a, b));
+  }
+
+  // Aleatorizador: { on, minutes, nextAt }. nextAt es compartido entre
+  // pestañas: la primera que llega a la hora cambia el tema y mueve nextAt,
+  // y las demás solo reprograman su temporizador.
+  function clampMinutes(value) {
+    const { minMinutes, maxMinutes, defaultMinutes } = CONFIG.randomizer;
+    const number = Math.round(Number(value));
+
+    return Number.isFinite(number) && number > 0
+      ? Math.min(maxMinutes, Math.max(minMinutes, number))
+      : defaultMinutes;
+  }
+
+  function parseRandom(raw) {
+    try {
+      const data = JSON.parse(raw || '{}') || {};
+
+      return {
+        on: data.on === true && CONFIG.randomizer.available,
+        minutes: clampMinutes(data.minutes),
+        nextAt: Number.isFinite(data.nextAt) ? data.nextAt : 0
+      };
+    } catch {
+      return { on: false, minutes: CONFIG.randomizer.defaultMinutes, nextAt: 0 };
+    }
+  }
+
+  function readRandom() {
+    try {
+      return parseRandom(localStorage.getItem(CONFIG.randomKey));
+    } catch {
+      return parseRandom(null);
+    }
+  }
+
+  let random = readRandom();
+  let randomTimer = null;
+  let countdownTimer = null;
+  let shuffleBag = [];
+  const history = [];
+
+  function saveRandom() {
+    try {
+      localStorage.setItem(CONFIG.randomKey, JSON.stringify(random));
+    } catch {
+      // Funciona igual durante esta sesión.
+    }
   }
 
   /* =========================
@@ -1632,7 +1696,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      max-height: min(520px, calc(100vh - 310px));
+      max-height: min(520px, calc(100vh - 360px));
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 4px 6px 6px 4px;
@@ -1855,6 +1919,112 @@
       font-weight: 600;
     }
 
+    .ts-random {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      margin-top: 12px;
+      padding: 9px 10px;
+      border: 1px solid var(--ts-border);
+      border-radius: 12px;
+      background: var(--ts-bg);
+      font-size: 11px;
+      color: var(--ts-muted);
+    }
+
+    #${CONFIG.menuId}.ts-random-on .ts-random {
+      border-color: var(--ts-accent);
+      box-shadow: 0 0 10px var(--ts-glow);
+    }
+
+    .ts-random-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+      border: 0;
+      background: none;
+      color: var(--ts-text);
+      font: 700 12px Roboto, Arial, sans-serif;
+      cursor: pointer;
+    }
+
+    .ts-random-toggle:focus-visible,
+    .ts-random-amount:focus-visible,
+    .ts-random-unit:focus-visible {
+      outline: 2px solid var(--ts-accent-2);
+      outline-offset: 2px;
+    }
+
+    .ts-switch {
+      position: relative;
+      width: 30px;
+      height: 17px;
+      border-radius: 999px;
+      background: var(--ts-surface-2);
+      border: 1px solid var(--ts-border);
+      transition: background .18s ease;
+    }
+
+    .ts-switch span {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--ts-muted);
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    .ts-random-toggle[aria-checked="true"] .ts-switch {
+      background: var(--ts-chip-selected-bg);
+      border-color: var(--ts-accent);
+    }
+
+    .ts-random-toggle[aria-checked="true"] .ts-switch span {
+      background: var(--ts-chip-selected-text);
+      transform: translateX(13px);
+    }
+
+    .ts-random-every {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ts-random-amount,
+    .ts-random-unit {
+      height: 24px;
+      border: 1px solid var(--ts-border) !important;
+      border-radius: 7px;
+      background: var(--ts-surface) !important;
+      color: var(--ts-text) !important;
+      -webkit-text-fill-color: var(--ts-text) !important;
+      font: 600 11px Roboto, Arial, sans-serif;
+      color-scheme: dark;
+    }
+
+    .ts-random-amount {
+      width: 46px;
+      padding: 0 4px 0 7px;
+    }
+
+    .ts-random-unit {
+      width: 46px;
+      padding: 0 2px;
+    }
+
+    .ts-random-next {
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #${CONFIG.menuId}.ts-random-on .ts-random-next {
+      color: var(--ts-accent);
+    }
+
     .ts-menu-hint {
       opacity: .85;
     }
@@ -1868,6 +2038,11 @@
         transition: none !important;
         animation: none !important;
         transform: none !important;
+      }
+
+      .ts-switch,
+      .ts-switch span {
+        transition: none !important;
       }
     }
 
@@ -1952,9 +2127,16 @@
      THEME SELECTION & CYCLING
      ========================= */
 
-  function selectTheme(name) {
+  // source: 'user' (menú, N, B) o 'random' (temporizador). Un cambio del
+  // temporizador no cierra el menú si está abierto.
+  function selectTheme(name, source = 'user', remember = true) {
     if (!Object.prototype.hasOwnProperty.call(THEMES, name)) {
       return;
+    }
+
+    if (remember && name !== currentTheme) {
+      history.push(currentTheme);
+      if (history.length > 50) history.shift();
     }
 
     currentTheme = name;
@@ -1963,7 +2145,12 @@
     updateButton();
     updateMenu();
 
-    if (CONFIG.closeOnSelect) {
+    // Un cambio manual con el aleatorizador activo reinicia la cuenta.
+    if (source === 'user' && random.on) {
+      scheduleRandom(true);
+    }
+
+    if (source === 'user' && CONFIG.closeOnSelect) {
       closeMenu(true);
     }
   }
@@ -1982,6 +2169,249 @@
     // el primero.
     const nextIndex = (list.indexOf(currentTheme) + 1) % list.length;
     selectTheme(list[nextIndex]);
+  }
+
+  // B: con el aleatorizador activo vuelve al tema anterior del historial;
+  // en modo manual retrocede en el mismo orden que recorre N.
+  function previousTheme() {
+    if (random.on) {
+      while (history.length) {
+        const previous = history.pop();
+
+        if (previous !== currentTheme) {
+          selectTheme(previous, 'user', false);
+          return;
+        }
+      }
+    }
+
+    const list = getCycleList();
+    const index = list.indexOf(currentTheme);
+    const previousIndex = index === -1
+      ? list.length - 1
+      : (index - 1 + list.length) % list.length;
+
+    selectTheme(list[previousIndex]);
+  }
+
+  /* =========================
+     RANDOMIZER
+     ========================= */
+
+  // "Bolsa" barajada: no repite un tema hasta haber pasado por todos.
+  function nextRandomName() {
+    const list = getCycleList().filter(name => name !== currentTheme);
+    if (!list.length) return null;
+
+    shuffleBag = shuffleBag.filter(name => list.includes(name));
+
+    if (!shuffleBag.length) {
+      shuffleBag = list.slice();
+
+      for (let i = shuffleBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffleBag[i], shuffleBag[j]] = [shuffleBag[j], shuffleBag[i]];
+      }
+    }
+
+    return shuffleBag.pop();
+  }
+
+  function clearRandomTimer() {
+    if (randomTimer !== null) {
+      clearTimeout(randomTimer);
+      randomTimer = null;
+    }
+  }
+
+  // restart = true empieza una cuenta nueva y la guarda para las demás
+  // pestañas; false solo reprograma con el nextAt que ya hay.
+  function scheduleRandom(restart) {
+    clearRandomTimer();
+
+    if (destroyed || !random.on) {
+      updateRandomUI();
+      return;
+    }
+
+    if (restart || !random.nextAt) {
+      random.nextAt = Date.now() + random.minutes * 60000;
+      saveRandom();
+    }
+
+    // setTimeout no admite más de ~24,8 días; con 24 h como máximo no
+    // hay problema, pero el tope evita sorpresas con datos editados a mano.
+    const delay = Math.min(Math.max(0, random.nextAt - Date.now()), 2147483000);
+    randomTimer = setTimeout(handleRandomTick, delay);
+    updateRandomUI();
+  }
+
+  function handleRandomTick() {
+    randomTimer = null;
+    if (destroyed || !random.on) return;
+
+    // Otra pestaña ya cambió el tema y movió la hora: solo reprogramar.
+    const stored = readRandom();
+
+    if (stored.on && stored.nextAt > Date.now() + 1000) {
+      random = stored;
+      scheduleRandom(false);
+      return;
+    }
+
+    const name = nextRandomName();
+    if (name) selectTheme(name, 'random');
+
+    scheduleRandom(true);
+  }
+
+  function setRandom(on) {
+    if (!CONFIG.randomizer.available) return;
+
+    random.on = Boolean(on);
+    random.nextAt = 0;
+    shuffleBag = [];
+
+    if (random.on) {
+      scheduleRandom(true);
+    } else {
+      clearRandomTimer();
+      saveRandom();
+      updateRandomUI();
+    }
+
+    updateButton();
+  }
+
+  function setRandomMinutes(minutes) {
+    random.minutes = clampMinutes(minutes);
+
+    if (random.on) {
+      scheduleRandom(true);
+    } else {
+      saveRandom();
+      updateRandomUI();
+    }
+  }
+
+  function formatCountdown(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    const pad = value => String(value).padStart(2, '0');
+
+    return hours
+      ? `${hours}:${pad(minutes)}:${pad(seconds)}`
+      : `${minutes}:${pad(seconds)}`;
+  }
+
+  // Valor y unidad que se muestran en el menú: 90 min → "90 min",
+  // 120 min → "2 h".
+  function splitMinutes(minutes) {
+    return minutes >= 60 && minutes % 60 === 0
+      ? { value: minutes / 60, unit: 'h' }
+      : { value: minutes, unit: 'min' };
+  }
+
+  function updateRandomUI() {
+    if (!menu) return;
+
+    const toggle = menu.querySelector('.ts-random-toggle');
+    if (!toggle) return;
+
+    toggle.setAttribute('aria-checked', String(random.on));
+    menu.classList.toggle('ts-random-on', random.on);
+
+    const amount = menu.querySelector('.ts-random-amount');
+    const unit = menu.querySelector('.ts-random-unit');
+    const shown = splitMinutes(random.minutes);
+
+    if (amount && document.activeElement !== amount) amount.value = String(shown.value);
+    if (unit && document.activeElement !== unit) unit.value = shown.unit;
+
+    const next = menu.querySelector('.ts-random-next');
+
+    if (next) {
+      next.textContent = random.on && random.nextAt
+        ? `⏱ ${formatCountdown(random.nextAt - Date.now())}`
+        : 'Apagado';
+      next.title = random.on ? 'Tiempo para el próximo tema' : '';
+    }
+  }
+
+  function readRandomInputs() {
+    const amount = menu.querySelector('.ts-random-amount');
+    const unit = menu.querySelector('.ts-random-unit');
+    const value = Number(amount.value);
+
+    if (!Number.isFinite(value) || value <= 0) {
+      updateRandomUI();
+      return;
+    }
+
+    setRandomMinutes(unit.value === 'h' ? value * 60 : value);
+  }
+
+  function startCountdown() {
+    stopCountdown();
+    updateRandomUI();
+    countdownTimer = setInterval(updateRandomUI, 1000);
+  }
+
+  function stopCountdown() {
+    if (countdownTimer !== null) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  }
+
+  function createRandomPanel() {
+    const panel = document.createElement('div');
+    panel.className = 'ts-random';
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'ts-random-toggle';
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-checked', 'false');
+    toggle.title = 'Aleatorio (R)';
+    toggle.innerHTML =
+      '<span class="ts-random-label">🎲 Aleatorio</span>' +
+      '<span class="ts-switch" aria-hidden="true"><span></span></span>';
+    toggle.addEventListener('click', () => setRandom(!random.on));
+
+    const every = document.createElement('label');
+    every.className = 'ts-random-every';
+
+    const word = document.createElement('span');
+    word.textContent = 'cada';
+
+    const amount = document.createElement('input');
+    amount.type = 'number';
+    amount.className = 'ts-random-amount';
+    amount.min = '1';
+    amount.max = '1440';
+    amount.step = '1';
+    amount.inputMode = 'numeric';
+    amount.setAttribute('aria-label', 'Intervalo del aleatorizador');
+
+    const unit = document.createElement('select');
+    unit.className = 'ts-random-unit';
+    unit.setAttribute('aria-label', 'Unidad del intervalo');
+    unit.innerHTML = '<option value="min">min</option><option value="h">h</option>';
+
+    amount.addEventListener('change', readRandomInputs);
+    unit.addEventListener('change', readRandomInputs);
+
+    every.append(word, amount, unit);
+
+    const next = document.createElement('span');
+    next.className = 'ts-random-next';
+    next.setAttribute('aria-live', 'off');
+
+    panel.append(toggle, every, next);
+    return panel;
   }
 
   function toggleFavorite(name) {
@@ -2024,8 +2454,11 @@
 
     const theme = THEMES[currentTheme];
 
-    button.textContent = `${theme.icon} ${currentTheme}  ▾`;
-    button.title = `Tempest Switcher: ${currentTheme} (Presiona N para cambiar)`;
+    const dice = random.on ? '🎲 ' : '';
+    button.textContent = `${dice}${theme.icon} ${currentTheme}  ▾`;
+    button.title = random.on
+      ? `Tempest Switcher: ${currentTheme} · aleatorio cada ${splitMinutes(random.minutes).value} ${splitMinutes(random.minutes).unit} (R para detener)`
+      : `Tempest Switcher: ${currentTheme} (N siguiente · B anterior · R aleatorio)`;
 
     button.setAttribute(
       'aria-label',
@@ -2092,7 +2525,9 @@
 
     const hint = document.createElement('span');
     hint.className = 'ts-menu-hint';
-    hint.textContent = 'F = favorito';
+    hint.textContent = CONFIG.randomizer.available
+      ? 'N/B tema · R azar · F fav'
+      : 'N/B tema · F favorito';
 
     footer.append(version, hint, active);
 
@@ -2110,11 +2545,14 @@
     empty.textContent = 'Ningún tema coincide.';
     empty.hidden = true;
 
-    menu.append(header, search, grid, empty, footer);
+    menu.append(header, search, grid, empty);
+    if (CONFIG.randomizer.available) menu.append(createRandomPanel());
+    menu.append(footer);
     menu.addEventListener('click', handleMenuClick);
 
     document.body.appendChild(menu);
     updateMenu();
+    updateRandomUI();
   }
 
   function handleMenuClick(event) {
@@ -2328,6 +2766,7 @@
     button.setAttribute('aria-expanded', 'true');
 
     updateMenu();
+    startCountdown();
 
     // Cada apertura empieza con la lista completa.
     const search = menu.querySelector('.ts-menu-search');
@@ -2368,6 +2807,7 @@
     }
 
     cancelPendingClose();
+    stopCountdown();
     button.setAttribute('aria-expanded', 'false');
 
     if (
@@ -2570,6 +3010,8 @@
     // En el buscador las flechas mueven el cursor del texto; solo
     // Flecha abajo baja a la lista.
     if (inSearch && event.key !== 'ArrowDown') return false;
+    // Los controles del aleatorizador usan sus propias flechas.
+    if (!inSearch && isEditableElement(document.activeElement)) return false;
     if (!options.length) return false;
 
     event.preventDefault();
@@ -2598,6 +3040,29 @@
 
     options[nextIndex].focus();
     return true;
+  }
+
+  function getShortcut(event) {
+    if (
+      !event.key ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      isInputFocused(event)
+    ) {
+      return null;
+    }
+
+    const key = event.key.toLowerCase();
+    const matches = setting =>
+      typeof setting === 'string' && setting && key === setting.toLowerCase();
+
+    if (matches(CONFIG.shortcutKey)) return 'next';
+    if (matches(CONFIG.shortcutBackKey)) return 'back';
+    if (CONFIG.randomizer.available && matches(CONFIG.shortcutRandomKey)) return 'random';
+    return null;
   }
 
   // Se registra en fase de captura sobre window, así se ejecuta antes que
@@ -2682,22 +3147,18 @@
       }
     }
 
-    // Atajo para alternar temas (N)
+    // Atajos globales: N (siguiente), B (anterior), R (aleatorio).
     // Shift queda excluido: Shift+N es "siguiente video" en YouTube.
-    if (
-      event.key &&
-      event.key.toLowerCase() === CONFIG.shortcutKey.toLowerCase() &&
-      !event.ctrlKey &&
-      !event.altKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      !event.repeat &&
-      !event.isComposing &&
-      !isInputFocused(event)
-    ) {
+    const shortcut = getShortcut(event);
+
+    if (shortcut) {
       event.preventDefault();
       event.stopPropagation();
-      cycleTheme();
+      if (event.repeat) return;
+
+      if (shortcut === 'next') cycleTheme();
+      if (shortcut === 'back') previousTheme();
+      if (shortcut === 'random') setRandom(!random.on);
       return;
     }
 
@@ -2714,6 +3175,15 @@
 
   // El evento "storage" solo se dispara en las OTRAS pestañas.
   function handleStorage(event) {
+    if (event.key === CONFIG.randomKey) {
+      const wasOn = random.on;
+      random = parseRandom(event.newValue);
+      if (wasOn !== random.on) shuffleBag = [];
+      scheduleRandom(false);
+      updateButton();
+      return;
+    }
+
     if (event.key === CONFIG.favoritesKey) {
       favorites = parseFavorites(event.newValue);
       refreshThemeGrid(null);
@@ -3201,6 +3671,8 @@
     }
 
     cancelPendingClose();
+    clearRandomTimer();
+    stopCountdown();
     removeSurfaceFix();
 
     if (button) {
@@ -3234,6 +3706,10 @@
     destroy,
     selectTheme,
     cycleTheme,
+    previousTheme,
+    setRandom,
+    setRandomMinutes,
+    getRandom: () => ({ ...random }),
     getCurrentTheme: () => currentTheme
   };
 
@@ -3264,6 +3740,10 @@
     installFullscreenObserver();
     installSurfaceObserver();
     updateFullscreenState();
+
+    // Si el aleatorizador estaba activo, sigue donde iba (si la hora ya
+    // pasó mientras la página estaba cerrada, cambia enseguida).
+    if (random.on) scheduleRandom(false);
   }
 
   applyTheme();

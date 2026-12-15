@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.0';
+  const VERSION = '3.0.1';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -308,8 +308,8 @@
       border: '#57313B',
       text: '#F5EDF0',
       muted: '#A99AA2',
-      accent: '#D6283D',
-      accent2: '#8B172B',
+      accent: '#EC3A50',  // antes #D6283D: 3.9:1, ahora 4.9:1 sobre el fondo
+      accent2: '#F07A88', // antes #8B172B: casi invisible en foco y cursor de texto
       chipBg: '#302029',
       chipText: '#E8C8CE',
       chipSelectedBg: '#D6283D',
@@ -1297,8 +1297,10 @@
       background-color: var(--ts-accent-2) !important;
     }
 
+    /* chip-selected-bg siempre contrasta con texto blanco; el acento no
+       (en temas de acento claro el texto seleccionado no se leía). */
     ::selection {
-      background: var(--ts-accent) !important;
+      background: var(--ts-chip-selected-bg) !important;
       color: var(--ts-chip-selected-text) !important;
     }
 

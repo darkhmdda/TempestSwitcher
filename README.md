@@ -4,15 +4,17 @@
 
 <br>
 
-<a href="https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar%20el%20script-v3.3-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar el script v3.3"></a>
+<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.4-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.4"></a>
 
 <a href="#-licencia"><img src="https://img.shields.io/badge/licencia-por%20definir-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia: por definir"></a>
 <img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
 <img src="https://img.shields.io/badge/dependencias-0-36CBE5?style=flat-square&labelColor=102C3B" alt="Cero dependencias">
 <img src="https://img.shields.io/badge/temas-50-8BDBF2?style=flat-square&labelColor=102C3B" alt="50 temas">
+<img src="https://img.shields.io/badge/extensi%C3%B3n-Manifest%20V3-B99AEF?style=flat-square&labelColor=102C3B" alt="Extensión Manifest V3">
 
-**Un solo archivo que viste la web de videos con los colores de tu personaje favorito.**<br>
-Fondos, botones, chips, cursores y logo: todo cambia a la vez, y todo se sigue leyendo bien.
+**Viste la web de videos con los colores de tu personaje favorito.**<br>
+Fondos, botones, chips, cursores, logo y hasta la luz alrededor del video: todo cambia a la vez, y todo se sigue leyendo bien.<br>
+Úsalo como **extensión** o como **script** dentro de otra extensión: es el mismo archivo.
 
 </div>
 
@@ -32,6 +34,14 @@ Fondos, botones, chips, cursores y logo: todo cambia a la vez, y todo se sigue l
 <img src="docs/readme/themes.webp" alt="Doce capturas de la misma página, cada una con un tema distinto" width="100%">
 <br>
 <sub>La misma página en doce de los cincuenta temas.</sub>
+</div>
+
+<br>
+
+<div align="center">
+<img src="docs/readme/ambient.webp" alt="Página de un video con la luz ambiental: el color del video se difumina alrededor del reproductor" width="100%">
+<br>
+<sub>Luz ambiental: el color del video se derrama por detrás del reproductor y de la columna lateral.</sub>
 </div>
 
 <img src="docs/readme/divider.svg" alt="" width="100%">
@@ -95,6 +105,20 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 
 </td>
 </tr>
+<tr>
+<td valign="top">
+
+### ✨ Luz ambiental propia
+El color del video se derrama alrededor del reproductor, difuminado. Solo trabaja mientras el video avanza y se apaga en pantalla completa. Se activa con un interruptor en el menú.
+
+</td>
+<td valign="top">
+
+### 🧩 Extensión o script, tú eliges
+El mismo archivo funciona como extensión independiente o pegado en otra extensión. Si tienes las dos a la vez, la extensión toma el control y la otra copia se retira sola.
+
+</td>
+</tr>
 </table>
 
 <img src="docs/readme/divider.svg" alt="" width="100%">
@@ -112,7 +136,8 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 | Buscar un tema | Escribe en el buscador, o empieza a escribir sobre la lista |
 | Moverte por la lista | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Inicio</kbd> <kbd>Fin</kbd>, y <kbd>Enter</kbd> para elegir |
 | Cerrar el menú | <kbd>Esc</kbd> o clic fuera |
-| Usarlo junto a una extensión de luz ambiental | Ya está preparado: en la página del video los fondos se vuelven transparentes para dejar ver el brillo |
+| Encender la luz ambiental | Interruptor ✨ del menú (encendida por defecto en la extensión) |
+| Usarlo junto a otra extensión de luz ambiental | Apaga la luz propia: los fondos del video siguen transparentes para dejar ver el brillo de la otra |
 
 > [!TIP]
 > Con 2 o más favoritos, <kbd>N</kbd>, <kbd>B</kbd> y el aleatorizador recorren **solo tus favoritos**. Con <kbd>B</kbd> y el aleatorizador encendido vuelves a los temas que ya salieron.
@@ -144,12 +169,19 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 - Sobrevive a recargas: si la hora ya pasó, cambia en cuanto vuelves.
 - Un cambio manual reinicia la cuenta.
 
+**Luz ambiental**
+- Un lienzo de 64 px recibe cada fotograma y el navegador lo agranda y difumina detrás del reproductor.
+- Solo dibuja cuando cambia el fotograma: en pausa no gasta nada.
+- Sigue al reproductor al desplazarte o cambiar de modo, y se apaga en pantalla completa y fuera de los videos.
+- Encendida por defecto en la extensión; apagada por defecto como script (donde suele haber otra extensión de luz).
+
 **Integración con la página**
 - Cursores SVG del color del tema, fuera del reproductor.
 - Oscurece tarjetas y banners con fondo blanco propio.
-- Compatible con extensiones de luz ambiental en la página del video.
+- Compatible con otras extensiones de luz ambiental en la página del video.
 - El botón se oculta en pantalla completa.
-- Se sincroniza entre pestañas (tema, favoritos y aleatorizador).
+- Se sincroniza entre pestañas (tema, favoritos, aleatorizador y luz ambiental).
+- Extensión y script se ponen de acuerdo: nunca hay dos botones.
 - Se puede desactivar del todo con `destroy()`.
 
 </details>
@@ -158,7 +190,38 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 
 ## 🚀 Instalación
 
-Tempest Switcher es un script de JavaScript. Necesitas una extensión del navegador que permita **añadir JavaScript personalizado** a las páginas de videos.
+Hay dos formas. Tu tema, favoritos y ajustes se comparten entre ambas.
+
+### 🧩 Como extensión (recomendado)
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 1 · Descarga
+Baja el [ZIP del proyecto](https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip) y descomprímelo.
+
+</td>
+<td width="33%" valign="top">
+
+### 2 · Activa
+Abre la página de extensiones de tu navegador y activa el **modo de desarrollador**.
+
+</td>
+<td width="33%" valign="top">
+
+### 3 · Carga
+Pulsa **Cargar descomprimida** y elige la carpeta `extension`.
+
+</td>
+</tr>
+</table>
+
+Para actualizar, reemplaza la carpeta por la nueva y pulsa ↻ en la tarjeta de la extensión.
+
+### 📜 Como script
+
+Si ya usas una extensión que permite **añadir JavaScript personalizado** a las páginas de videos:
 
 <table>
 <tr>
@@ -183,7 +246,8 @@ Recarga la página: verás el botón 💧 **Rimuru** abajo a la derecha.
 </tr>
 </table>
 
-Para actualizar, repite los pasos con la versión nueva: el script reemplaza a la copia anterior sin dejar restos, y conservas tu tema, favoritos y aleatorizador.
+> [!NOTE]
+> Puedes tener las dos instaladas. La extensión manda y el script se queda en reposo; si quitas la extensión, el script vuelve a funcionar al recargar. Las copias anteriores a la v3.4 no saben retirarse: actualiza también el script.
 
 <details>
 <summary><b>🛠️ Desarrollo</b></summary>
@@ -202,7 +266,13 @@ cd TempestSwitcher
 node --check tempest-switcher.js
 ```
 
-**Estructura.** Todo vive en `tempest-switcher.js`, dentro de una función autoejecutable:
+```bash
+node scripts/sync-extension.mjs
+```
+
+Este último copia `tempest-switcher.js` a `extension/` y pone la versión en el `manifest.json`. Hazlo después de cada cambio; con `--check` solo comprueba que estén al día.
+
+**Estructura.** Todo vive en `tempest-switcher.js`, dentro de una función autoejecutable. La extensión solo añade `manifest.json`, los iconos y `boot.js`, que le avisa al script de que corre como extensión.
 
 | Bloque | Qué hace |
 | :-- | :-- |
@@ -212,6 +282,7 @@ node --check tempest-switcher.js
 | `STATIC_CSS` | Estilos del tema y del selector |
 | Selector | Menú, favoritos, buscador, teclado |
 | Aleatorizador | Temporizador, orden aleatorio, sincronización |
+| Luz ambiental | Lienzo detrás del reproductor, bucle de dibujo |
 | Observadores | Fondos blancos, logo, pantalla completa, navegación |
 
 **Añadir un tema.** Basta con añadir una entrada a `THEMES`:
@@ -241,8 +312,10 @@ Si un color no tiene suficiente contraste, `makeTheme()` lo aclara u oscurece so
 | `closeOnSelect` | `true` | Cerrar el menú al elegir |
 | `cursors.enabled` | `true` | Cursores del tema |
 | `lightSurfaceFix.enabled` | `true` | Oscurecer tarjetas blancas |
+| `ambientGlow.available` | `true` | `false` quita la luz ambiental |
+| `ambientGlow.intensity` / `blur` / `spread` | `0.85` / `60` / `1.22` | Fuerza, difuminado y tamaño de la luz |
 
-**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `getCurrentTheme()`, `destroy()`.
+**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `setAmbient(true|false)`, `getAmbient()`, `getCurrentTheme()`, `destroy()`. Como script la encuentras en la consola de la página; en la extensión vive en su entorno aislado.
 
 </details>
 
@@ -284,6 +357,8 @@ El logo es un **remolino de tres arcos** —la tormenta que lleva de un universo
 ## 📄 Licencia
 
 Este repositorio **todavía no tiene un archivo de licencia**, así que por ahora se aplican los derechos de autor por defecto. Cuando se añada un `LICENSE`, esta sección lo indicará.
+
+La extensión no recoge ni envía datos: ver la [política de privacidad](PRIVACY.md).
 
 Tempest Switcher es un proyecto de fans sin relación con los autores de las series ni con la plataforma de videos. Los nombres de personajes y series pertenecen a sus dueños; el script no incluye imágenes ni material de esas obras.
 

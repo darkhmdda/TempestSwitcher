@@ -6,12 +6,13 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.3';
+  const VERSION = '3.4';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
     favoritesKey: 'tempest-rebuilt-favorites',
     randomKey: 'tempest-rebuilt-random',
+    ambientKey: 'tempest-rebuilt-ambient',
     styleId: 'tempest-v2-styles',
     buttonId: 'tempest-v2-switcher',
     menuId: 'tempest-v2-menu',
@@ -42,8 +43,23 @@
       bottom: '18px'
     },
 
+    // Fondos transparentes en la página del video, para que se vea la luz
+    // ambiental (la propia o la de otra extensión).
     ambientLights: {
       enabled: true
+    },
+
+    // Luz ambiental propia: el color del video se derrama por detrás del
+    // reproductor. Se enciende o apaga desde el menú. Si nadie la ha tocado,
+    // empieza encendida en la extensión y apagada como script suelto (allí
+    // suele haber ya otra extensión de luz ambiental).
+    ambientGlow: {
+      available: true,
+      intensity: 0.85, // Opacidad de la luz (0 a 1)
+      blur: 60,        // Difuminado en px
+      spread: 1.22,    // Cuánto sobresale del video (1 = nada)
+      saturate: 1.35,
+      fps: 30
     },
 
     // Algunas tarjetas (promos de Premium/Music, banners, encuestas) traen
@@ -574,10 +590,38 @@
      DUPLICATE PROTECTION
      ========================= */
 
+  // Dónde se está ejecutando: la extensión define __TEMPEST_RUNTIME__ antes
+  // de cargar este archivo; como script suelto (p. ej. pegado en otra
+  // extensión) no existe.
+  const RUNTIME = globalThis.__TEMPEST_RUNTIME__ === 'extension'
+    ? 'extension'
+    : 'script';
+
+  // Si están activas la extensión y una copia suelta del script, manda la
+  // extensión. Cada una vive en su propio "mundo" de JavaScript, así que se
+  // avisan por el DOM, que sí comparten: un atributo en <html> y un evento.
+  const OWNER_ATTR = 'data-tempest-owner';
+  const CLAIM_EVENT = 'tempest-switcher:claim';
+
+  if (
+    RUNTIME === 'script' &&
+    document.documentElement &&
+    document.documentElement.getAttribute(OWNER_ATTR) === 'extension'
+  ) {
+    return;
+  }
+
   const previousInstance = window[INSTANCE_KEY];
 
   if (previousInstance && typeof previousInstance.destroy === 'function') {
     previousInstance.destroy();
+  }
+
+  if (RUNTIME === 'extension' && document.documentElement) {
+    document.documentElement.setAttribute(OWNER_ATTR, 'extension');
+    // La copia suelta, si ya estaba funcionando, se retira al oír esto.
+    // dispatchEvent es síncrono: cuando vuelve, ya ha limpiado todo.
+    document.dispatchEvent(new CustomEvent(CLAIM_EVENT, { detail: 'extension' }));
   }
 
   /* =========================
@@ -697,6 +741,39 @@
   let countdownTimer = null;
   let shuffleBag = [];
   const history = [];
+
+  // Luz ambiental: { on }. Sin valor guardado, depende de dónde se ejecuta.
+  function parseAmbient(raw) {
+    try {
+      const data = JSON.parse(raw || 'null');
+
+      if (data && typeof data.on === 'boolean') {
+        return { on: data.on && CONFIG.ambientGlow.available };
+      }
+    } catch {
+      // Valor dañado: se usa el predeterminado.
+    }
+
+    return { on: CONFIG.ambientGlow.available && RUNTIME === 'extension' };
+  }
+
+  function readAmbient() {
+    try {
+      return parseAmbient(localStorage.getItem(CONFIG.ambientKey));
+    } catch {
+      return parseAmbient(null);
+    }
+  }
+
+  let ambient = readAmbient();
+
+  function saveAmbient() {
+    try {
+      localStorage.setItem(CONFIG.ambientKey, JSON.stringify(ambient));
+    } catch {
+      // Funciona igual durante esta sesión.
+    }
+  }
 
   function saveRandom() {
     try {
@@ -1023,6 +1100,34 @@
 
       ytd-watch-flexy {
         color: var(--ts-text) !important;
+      }
+
+      /* Luz ambiental propia: el <body> se vuelve transparente para que la
+         capa (z-index -1) se vea; el fondo del tema lo sigue pintando <html>. */
+      html.ts-ambient-active body {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+
+      #ts-ambient-layer {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        overflow: hidden;
+        pointer-events: none;
+        contain: strict;
+      }
+
+      #ts-ambient-layer[hidden] {
+        display: none !important;
+      }
+
+      #ts-ambient-layer canvas {
+        position: absolute;
+        opacity: ${CONFIG.ambientGlow.intensity};
+        filter: blur(${CONFIG.ambientGlow.blur}px) saturate(${CONFIG.ambientGlow.saturate});
+        border-radius: 24px;
+        transition: opacity .4s ease;
       }
     ` : ''}
 
@@ -1696,7 +1801,7 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
-      max-height: min(520px, calc(100vh - 360px));
+      max-height: min(520px, calc(100vh - 400px));
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: 4px 6px 6px 4px;
@@ -1919,7 +2024,7 @@
       font-weight: 600;
     }
 
-    .ts-random {
+    .ts-panel {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
@@ -1938,7 +2043,7 @@
       box-shadow: 0 0 10px var(--ts-glow);
     }
 
-    .ts-random-toggle {
+    .ts-toggle {
       display: inline-flex;
       align-items: center;
       gap: 8px;
@@ -1950,7 +2055,7 @@
       cursor: pointer;
     }
 
-    .ts-random-toggle:focus-visible,
+    .ts-toggle:focus-visible,
     .ts-random-amount:focus-visible,
     .ts-random-unit:focus-visible {
       outline: 2px solid var(--ts-accent-2);
@@ -1978,12 +2083,12 @@
       transition: transform .18s ease, background .18s ease;
     }
 
-    .ts-random-toggle[aria-checked="true"] .ts-switch {
+    .ts-toggle[aria-checked="true"] .ts-switch {
       background: var(--ts-chip-selected-bg);
       border-color: var(--ts-accent);
     }
 
-    .ts-random-toggle[aria-checked="true"] .ts-switch span {
+    .ts-toggle[aria-checked="true"] .ts-switch span {
       background: var(--ts-chip-selected-text);
       transform: translateX(13px);
     }
@@ -2016,7 +2121,16 @@
       padding: 0 2px;
     }
 
-    .ts-random-next {
+    .ts-ambient {
+      margin-top: 8px;
+    }
+
+    .ts-ambient:has(.ts-toggle[aria-checked="true"]) {
+      border-color: var(--ts-accent);
+    }
+
+    .ts-random-next,
+    .ts-ambient-status {
       margin-left: auto;
       font-variant-numeric: tabular-nums;
     }
@@ -2335,7 +2449,7 @@
     if (next) {
       next.textContent = random.on && random.nextAt
         ? `⏱ ${formatCountdown(random.nextAt - Date.now())}`
-        : 'Apagado';
+        : '';
       next.title = random.on ? 'Tiempo para el próximo tema' : '';
     }
   }
@@ -2366,19 +2480,32 @@
     }
   }
 
+  // Texto + interruptor. Se arma nodo a nodo: la página exige "Trusted
+  // Types" y bloquea cualquier asignación de HTML como texto (innerHTML).
+  function createSwitchContent(text) {
+    const label = document.createElement('span');
+    label.className = 'ts-random-label';
+    label.textContent = text;
+
+    const track = document.createElement('span');
+    track.className = 'ts-switch';
+    track.setAttribute('aria-hidden', 'true');
+    track.appendChild(document.createElement('span'));
+
+    return [label, track];
+  }
+
   function createRandomPanel() {
     const panel = document.createElement('div');
-    panel.className = 'ts-random';
+    panel.className = 'ts-panel ts-random';
 
     const toggle = document.createElement('button');
     toggle.type = 'button';
-    toggle.className = 'ts-random-toggle';
+    toggle.className = 'ts-toggle ts-random-toggle';
     toggle.setAttribute('role', 'switch');
     toggle.setAttribute('aria-checked', 'false');
     toggle.title = 'Aleatorio (R)';
-    toggle.innerHTML =
-      '<span class="ts-random-label">🎲 Aleatorio</span>' +
-      '<span class="ts-switch" aria-hidden="true"><span></span></span>';
+    toggle.append(...createSwitchContent('🎲 Aleatorio'));
     toggle.addEventListener('click', () => setRandom(!random.on));
 
     const every = document.createElement('label');
@@ -2399,7 +2526,7 @@
     const unit = document.createElement('select');
     unit.className = 'ts-random-unit';
     unit.setAttribute('aria-label', 'Unidad del intervalo');
-    unit.innerHTML = '<option value="min">min</option><option value="h">h</option>';
+    unit.append(new Option('min', 'min'), new Option('h', 'h'));
 
     amount.addEventListener('change', readRandomInputs);
     unit.addEventListener('change', readRandomInputs);
@@ -2425,6 +2552,245 @@
 
     saveFavorites();
     refreshThemeGrid(name);
+  }
+
+  /* =========================
+     AMBIENT GLOW
+     ========================= */
+
+  // Cómo funciona: un <canvas> diminuto (unos 64 px de ancho) recibe cada
+  // fotograma del video. El navegador lo estira al tamaño del reproductor,
+  // un poco más grande, y lo difumina con CSS. La capa es fija, va detrás de
+  // toda la página (z-index -1) y la página del video ya tiene los fondos
+  // transparentes, así que la luz asoma alrededor del reproductor.
+  // Solo se dibuja mientras el video avanza; en pausa no gasta nada.
+
+  let ambientLayer = null;
+  let ambientCanvas = null;
+  let ambientContext = null;
+  let ambientVideo = null;
+  let ambientFrame = null;
+  let ambientLastDraw = 0;
+  let ambientLastTime = -1;
+  let ambientRect = '';
+
+  function findAmbientVideo() {
+    if (isFullscreen()) return null;
+
+    return document.querySelector(
+      'ytd-watch-flexy:not([hidden]) #movie_player video'
+    );
+  }
+
+  function createAmbientLayer() {
+    if (ambientLayer && ambientLayer.isConnected) return true;
+    if (!document.body) return false;
+
+    document.getElementById('ts-ambient-layer')?.remove();
+
+    ambientLayer = document.createElement('div');
+    ambientLayer.id = 'ts-ambient-layer';
+    ambientLayer.setAttribute('aria-hidden', 'true');
+
+    ambientCanvas = document.createElement('canvas');
+    ambientCanvas.width = 64;
+    ambientCanvas.height = 36;
+    ambientContext = ambientCanvas.getContext('2d', { alpha: false });
+
+    ambientLayer.appendChild(ambientCanvas);
+    document.body.prepend(ambientLayer);
+    return true;
+  }
+
+  function removeAmbientLayer() {
+    if (ambientLayer) ambientLayer.remove();
+
+    ambientLayer = null;
+    ambientCanvas = null;
+    ambientContext = null;
+    ambientRect = '';
+  }
+
+  function stopAmbientLoop() {
+    if (ambientFrame !== null) {
+      cancelAnimationFrame(ambientFrame);
+      ambientFrame = null;
+    }
+
+    ambientVideo = null;
+    ambientLastTime = -1;
+    document.documentElement.classList.remove('ts-ambient-active');
+
+    if (ambientLayer) ambientLayer.hidden = true;
+  }
+
+  // Coloca la luz sobre el rectángulo del video, agrandada por "spread".
+  function positionAmbient(video) {
+    const rect = video.getBoundingClientRect();
+
+    if (rect.width < 80 || rect.height < 45) {
+      ambientLayer.hidden = true;
+      return false;
+    }
+
+    const key = `${rect.left}|${rect.top}|${rect.width}|${rect.height}`;
+
+    if (key !== ambientRect) {
+      ambientRect = key;
+
+      const spread = CONFIG.ambientGlow.spread;
+      const width = rect.width * spread;
+      const height = rect.height * spread;
+
+      Object.assign(ambientCanvas.style, {
+        left: `${rect.left - (width - rect.width) / 2}px`,
+        top: `${rect.top - (height - rect.height) / 2}px`,
+        width: `${width}px`,
+        height: `${height}px`
+      });
+    }
+
+    ambientLayer.hidden = false;
+    return true;
+  }
+
+  function drawAmbient(video, now) {
+    if (video.readyState < 2 || !video.videoWidth) return;
+
+    const minimumGap = 1000 / CONFIG.ambientGlow.fps;
+    const changed = video.currentTime !== ambientLastTime;
+
+    // Sin cambios de fotograma (pausa) no hay nada que dibujar.
+    if (!changed || now - ambientLastDraw < minimumGap) return;
+
+    const height = Math.max(8, Math.round(64 * video.videoHeight / video.videoWidth));
+
+    if (ambientCanvas.height !== height) ambientCanvas.height = height;
+
+    try {
+      ambientContext.drawImage(video, 0, 0, ambientCanvas.width, ambientCanvas.height);
+      ambientLastDraw = now;
+      ambientLastTime = video.currentTime;
+    } catch {
+      // Videos protegidos u otros casos raros: la luz se queda como estaba.
+    }
+  }
+
+  function ambientTick(now) {
+    ambientFrame = null;
+
+    if (destroyed || !ambient.on) return;
+
+    const video = ambientVideo && ambientVideo.isConnected
+      ? ambientVideo
+      : findAmbientVideo();
+
+    if (!video || isFullscreen()) {
+      stopAmbientLoop();
+      return;
+    }
+
+    ambientVideo = video;
+
+    if (positionAmbient(video)) {
+      document.documentElement.classList.add('ts-ambient-active');
+      drawAmbient(video, now);
+    }
+
+    ambientFrame = requestAnimationFrame(ambientTick);
+  }
+
+  // Se llama al iniciar, al navegar, al cambiar la pantalla completa y al
+  // tocar el interruptor: decide si la luz debe estar encendida.
+  function updateAmbient() {
+    if (destroyed) return;
+
+    if (!ambient.on || !CONFIG.ambientLights.enabled) {
+      stopAmbientLoop();
+      removeAmbientLayer();
+      return;
+    }
+
+    const video = findAmbientVideo();
+
+    if (!video) {
+      stopAmbientLoop();
+      return;
+    }
+
+    if (!createAmbientLayer()) return;
+
+    if (ambientVideo !== video) {
+      ambientVideo = video;
+      ambientLastTime = -1;
+      ambientRect = '';
+    }
+
+    if (ambientFrame === null) {
+      ambientFrame = requestAnimationFrame(ambientTick);
+    }
+  }
+
+  // Al llegar a un video el reproductor puede tardar en aparecer: se mira
+  // unas cuantas veces más antes de rendirse.
+  let ambientCheckTimer = null;
+
+  function scheduleAmbientCheck(attempt = 0) {
+    if (ambientCheckTimer !== null) clearTimeout(ambientCheckTimer);
+    ambientCheckTimer = null;
+
+    updateAmbient();
+
+    if (!ambient.on || ambientVideo || attempt >= 8 || destroyed) return;
+
+    ambientCheckTimer = setTimeout(() => {
+      ambientCheckTimer = null;
+      scheduleAmbientCheck(attempt + 1);
+    }, 500);
+  }
+
+  function setAmbient(on) {
+    if (!CONFIG.ambientGlow.available) return;
+
+    ambient.on = Boolean(on);
+    saveAmbient();
+    scheduleAmbientCheck();
+    updateAmbientUI();
+  }
+
+  function updateAmbientUI() {
+    if (!menu) return;
+
+    const toggle = menu.querySelector('.ts-ambient-toggle');
+    if (toggle) toggle.setAttribute('aria-checked', String(ambient.on));
+
+    const status = menu.querySelector('.ts-ambient-status');
+
+    if (status) {
+      status.textContent = !ambient.on
+        ? 'Apagada'
+        : (findAmbientVideo() ? 'En este video' : 'En los videos');
+    }
+  }
+
+  function createAmbientPanel() {
+    const panel = document.createElement('div');
+    panel.className = 'ts-panel ts-ambient';
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'ts-toggle ts-ambient-toggle';
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-checked', 'false');
+    toggle.title = 'El color del video se derrama alrededor del reproductor';
+    toggle.append(...createSwitchContent('✨ Luz ambiental'));
+    toggle.addEventListener('click', () => setAmbient(!ambient.on));
+
+    const status = document.createElement('span');
+    status.className = 'ts-ambient-status';
+
+    panel.append(toggle, status);
+    return panel;
   }
 
   /* =========================
@@ -2547,12 +2913,16 @@
 
     menu.append(header, search, grid, empty);
     if (CONFIG.randomizer.available) menu.append(createRandomPanel());
+    if (CONFIG.ambientGlow.available && CONFIG.ambientLights.enabled) {
+      menu.append(createAmbientPanel());
+    }
     menu.append(footer);
     menu.addEventListener('click', handleMenuClick);
 
     document.body.appendChild(menu);
     updateMenu();
     updateRandomUI();
+    updateAmbientUI();
   }
 
   function handleMenuClick(event) {
@@ -2766,6 +3136,7 @@
     button.setAttribute('aria-expanded', 'true');
 
     updateMenu();
+    updateAmbientUI();
     startCountdown();
 
     // Cada apertura empieza con la lista completa.
@@ -3175,6 +3546,13 @@
 
   // El evento "storage" solo se dispara en las OTRAS pestañas.
   function handleStorage(event) {
+    if (event.key === CONFIG.ambientKey) {
+      ambient = parseAmbient(event.newValue);
+      scheduleAmbientCheck();
+      updateAmbientUI();
+      return;
+    }
+
     if (event.key === CONFIG.randomKey) {
       const wasOn = random.on;
       random = parseRandom(event.newValue);
@@ -3234,6 +3612,7 @@
     button.style.display = fullscreen ? 'none' : '';
 
     if (fullscreen) closeMenu(false);
+    updateAmbient();
   }
 
   function queueFullscreenUpdate() {
@@ -3273,6 +3652,7 @@
     queueFullscreenUpdate();
     queueSurfaceScan(document.querySelector('ytd-app'));
     scheduleLogoFix();
+    scheduleAmbientCheck();
   }
 
   /* =========================
@@ -3673,7 +4053,18 @@
     cancelPendingClose();
     clearRandomTimer();
     stopCountdown();
+    if (ambientCheckTimer !== null) clearTimeout(ambientCheckTimer);
+    stopAmbientLoop();
+    removeAmbientLayer();
     removeSurfaceFix();
+    document.removeEventListener(CLAIM_EVENT, handleClaim);
+
+    if (
+      RUNTIME === 'extension' &&
+      document.documentElement.getAttribute(OWNER_ATTR) === 'extension'
+    ) {
+      document.documentElement.removeAttribute(OWNER_ATTR);
+    }
 
     if (button) {
       button.remove();
@@ -3710,10 +4101,20 @@
     setRandom,
     setRandomMinutes,
     getRandom: () => ({ ...random }),
+    setAmbient,
+    getAmbient: () => ({ ...ambient, active: ambientVideo !== null }),
+    runtime: RUNTIME,
     getCurrentTheme: () => currentTheme
   };
 
   window[INSTANCE_KEY] = instance;
+
+  // La copia suelta se retira cuando la extensión toma el control.
+  function handleClaim(event) {
+    if (RUNTIME === 'script' && event.detail === 'extension') destroy();
+  }
+
+  document.addEventListener(CLAIM_EVENT, handleClaim);
 
   // Estilo y variables solo necesitan <html>, que existe desde el primer
   // instante: así el tema se aplica antes de que aparezca <body> y no hay
@@ -3744,6 +4145,7 @@
     // Si el aleatorizador estaba activo, sigue donde iba (si la hora ya
     // pasó mientras la página estaba cerrada, cambia enseguida).
     if (random.on) scheduleRandom(false);
+    scheduleAmbientCheck();
   }
 
   applyTheme();

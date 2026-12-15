@@ -6,7 +6,7 @@
      Ambient Lights Compatibility + Dynamic Theme Cursors + Hotkey
      ========================================================= */
 
-  const VERSION = '3.4';
+  const VERSION = '3.5';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
@@ -53,13 +53,23 @@
     // reproductor. Se enciende o apaga desde el menú. Si nadie la ha tocado,
     // empieza encendida en la extensión y apagada como script suelto (allí
     // suele haber ya otra extensión de luz ambiental).
+    // Los valores se ajustan desde el menú (⚙ junto a "Luz ambiental");
+    // estos son los de fábrica que usa el botón "Restablecer".
     ambientGlow: {
       available: true,
-      intensity: 0.85, // Opacidad de la luz (0 a 1)
-      blur: 60,        // Difuminado en px
-      spread: 1.22,    // Cuánto sobresale del video (1 = nada)
-      saturate: 1.35,
-      fps: 30
+      defaults: {
+        intensity: 85,   // % de opacidad
+        blur: 60,        // px de difuminado
+        spread: 122,     // % del tamaño del video
+        smoothing: 40,   // % de mezcla con el fotograma anterior
+        brightness: 100, // %
+        contrast: 100,   // %
+        saturation: 135, // %
+        fps: 30,
+        cropBars: true,  // Ignorar franjas negras del video
+        inDefault: true, // En la vista normal
+        inTheater: true  // En la vista de cine
+      }
     },
 
     // Algunas tarjetas (promos de Premium/Music, banners, encuestas) traen
@@ -743,18 +753,60 @@
   const history = [];
 
   // Luz ambiental: { on }. Sin valor guardado, depende de dónde se ejecuta.
-  function parseAmbient(raw) {
-    try {
-      const data = JSON.parse(raw || 'null');
+  // Ajustes de la luz ambiental: los usa el menú y el lector de datos.
+  const AMBIENT_SETTINGS = [
+    { section: 'Luz' },
+    { key: 'intensity', label: 'Intensidad', min: 0, max: 100, step: 1, unit: '%' },
+    { key: 'blur', label: 'Difuminado', min: 0, max: 150, step: 1, unit: ' px' },
+    { key: 'spread', label: 'Tamaño', min: 100, max: 200, step: 1, unit: '%' },
+    { key: 'smoothing', label: 'Suavizado entre fotogramas', min: 0, max: 90, step: 5, unit: '%' },
+    { section: 'Imagen' },
+    { key: 'brightness', label: 'Brillo', min: 50, max: 200, step: 1, unit: '%' },
+    { key: 'contrast', label: 'Contraste', min: 50, max: 200, step: 1, unit: '%' },
+    { key: 'saturation', label: 'Saturación', min: 0, max: 300, step: 1, unit: '%' },
+    { section: 'Rendimiento y vistas' },
+    { key: 'fps', label: 'Fotogramas por segundo', min: 10, max: 60, step: 5, unit: ' fps' },
+    { key: 'cropBars', label: 'Ignorar franjas negras', toggle: true },
+    { key: 'inDefault', label: 'En la vista normal', toggle: true },
+    { key: 'inTheater', label: 'En la vista de cine', toggle: true }
+  ];
 
-      if (data && typeof data.on === 'boolean') {
-        return { on: data.on && CONFIG.ambientGlow.available };
-      }
+  function parseAmbient(raw) {
+    const defaults = CONFIG.ambientGlow.defaults;
+    let data = null;
+
+    try {
+      data = JSON.parse(raw || 'null');
     } catch {
-      // Valor dañado: se usa el predeterminado.
+      // Valor dañado: se usan los predeterminados.
     }
 
-    return { on: CONFIG.ambientGlow.available && RUNTIME === 'extension' };
+    if (!data || typeof data !== 'object') data = {};
+
+    const result = {
+      on: CONFIG.ambientGlow.available && (
+        typeof data.on === 'boolean' ? data.on : RUNTIME === 'extension'
+      )
+    };
+
+    AMBIENT_SETTINGS.forEach(setting => {
+      if (!setting.key) return;
+
+      const value = data[setting.key];
+      const fallback = defaults[setting.key];
+
+      if (setting.toggle) {
+        result[setting.key] = typeof value === 'boolean' ? value : fallback;
+        return;
+      }
+
+      const number = Number(value);
+      result[setting.key] = Number.isFinite(number) && value !== null && value !== ''
+        ? Math.min(setting.max, Math.max(setting.min, Math.round(number)))
+        : fallback;
+    });
+
+    return result;
   }
 
   function readAmbient() {
@@ -1124,10 +1176,7 @@
 
       #ts-ambient-layer canvas {
         position: absolute;
-        opacity: ${CONFIG.ambientGlow.intensity};
-        filter: blur(${CONFIG.ambientGlow.blur}px) saturate(${CONFIG.ambientGlow.saturate});
         border-radius: 24px;
-        transition: opacity .4s ease;
       }
     ` : ''}
 
@@ -2129,6 +2178,154 @@
       border-color: var(--ts-accent);
     }
 
+    .ts-icon-button {
+      display: grid;
+      place-items: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid var(--ts-border);
+      border-radius: 8px;
+      background: var(--ts-surface);
+      color: var(--ts-text);
+      font-size: 14px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .ts-icon-button:hover {
+      border-color: var(--ts-accent);
+      color: var(--ts-accent);
+    }
+
+    .ts-icon-button:focus-visible,
+    .ts-settings-back:focus-visible,
+    .ts-settings-reset:focus-visible,
+    .ts-setting-range:focus-visible {
+      outline: 2px solid var(--ts-accent-2);
+      outline-offset: 2px;
+    }
+
+    #${CONFIG.menuId}.ts-view-settings :is(
+      .ts-menu-search,
+      .ts-theme-grid,
+      .ts-menu-empty,
+      .ts-random,
+      .ts-ambient
+    ) {
+      display: none !important;
+    }
+
+    .ts-settings[hidden] {
+      display: none !important;
+    }
+
+    .ts-settings-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .ts-settings-back {
+      padding: 6px 10px;
+      border: 1px solid var(--ts-border);
+      border-radius: 9px;
+      background: var(--ts-bg);
+      color: var(--ts-text);
+      font: 600 12px Roboto, Arial, sans-serif;
+      cursor: pointer;
+    }
+
+    .ts-settings-back:hover {
+      border-color: var(--ts-accent);
+    }
+
+    .ts-settings-body {
+      max-height: min(560px, calc(100vh - 240px));
+      overflow-y: auto;
+      padding-right: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--ts-border) transparent;
+    }
+
+    .ts-settings-off .ts-setting {
+      opacity: .55;
+    }
+
+    .ts-settings-section {
+      margin: 12px 0 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ts-muted);
+    }
+
+    .ts-settings-section:first-child {
+      margin-top: 0;
+    }
+
+    .ts-setting {
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border: 1px solid var(--ts-border);
+      border-radius: 10px;
+      background: var(--ts-bg);
+    }
+
+    .ts-setting-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ts-text);
+    }
+
+    .ts-setting-head label {
+      cursor: default;
+    }
+
+    .ts-setting-value {
+      color: var(--ts-accent);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ts-setting-range {
+      display: block;
+      width: 100%;
+      margin: 6px 0 0;
+      accent-color: var(--ts-accent);
+      cursor: pointer;
+    }
+
+    .ts-setting-switch .ts-toggle {
+      justify-content: space-between;
+      width: 100%;
+      font-weight: 600;
+    }
+
+    .ts-settings-reset {
+      width: 100%;
+      margin-top: 6px;
+      padding: 8px;
+      border: 1px dashed var(--ts-border);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--ts-muted);
+      font: 600 12px Roboto, Arial, sans-serif;
+      cursor: pointer;
+    }
+
+    .ts-settings-reset:hover {
+      border-color: var(--ts-accent);
+      color: var(--ts-accent);
+    }
+
     .ts-random-next,
     .ts-ambient-status {
       margin-left: auto;
@@ -2558,12 +2755,12 @@
      AMBIENT GLOW
      ========================= */
 
-  // Cómo funciona: un <canvas> diminuto (unos 64 px de ancho) recibe cada
+  // Cómo funciona: un <canvas> diminuto (64 px de ancho) recibe cada
   // fotograma del video. El navegador lo estira al tamaño del reproductor,
-  // un poco más grande, y lo difumina con CSS. La capa es fija, va detrás de
-  // toda la página (z-index -1) y la página del video ya tiene los fondos
-  // transparentes, así que la luz asoma alrededor del reproductor.
-  // Solo se dibuja mientras el video avanza; en pausa no gasta nada.
+  // algo más grande, y lo difumina y ajusta con filtros CSS. La capa es
+  // fija, va detrás de toda la página (z-index -1) y la página del video ya
+  // tiene los fondos transparentes, así que la luz asoma alrededor.
+  // Solo se dibuja mientras el video avanza; en pausa apenas gasta.
 
   let ambientLayer = null;
   let ambientCanvas = null;
@@ -2572,14 +2769,44 @@
   let ambientFrame = null;
   let ambientLastDraw = 0;
   let ambientLastTime = -1;
+  let ambientSettle = 0;
   let ambientRect = '';
+
+  // Franjas negras: se miden en un lienzo aparte, de vez en cuando.
+  let barCanvas = null;
+  let barContext = null;
+  let barLastCheck = 0;
+  let barCrop = { x: 0, y: 0 };
+  let barDetectionBroken = false;
+
+  function getWatchFlexy() {
+    return document.querySelector('ytd-watch-flexy:not([hidden])');
+  }
 
   function findAmbientVideo() {
     if (isFullscreen()) return null;
 
-    return document.querySelector(
-      'ytd-watch-flexy:not([hidden]) #movie_player video'
-    );
+    const flexy = getWatchFlexy();
+    if (!flexy) return null;
+
+    const theater = flexy.hasAttribute('theater');
+    if (theater ? !ambient.inTheater : !ambient.inDefault) return null;
+
+    return flexy.querySelector('#movie_player video');
+  }
+
+  function applyAmbientStyle() {
+    if (!ambientCanvas) return;
+
+    ambientCanvas.style.opacity = String(ambient.intensity / 100);
+    ambientCanvas.style.filter =
+      `blur(${ambient.blur}px) ` +
+      `brightness(${ambient.brightness / 100}) ` +
+      `contrast(${ambient.contrast / 100}) ` +
+      `saturate(${ambient.saturation / 100})`;
+
+    // El tamaño depende de "spread": obliga a recolocar.
+    ambientRect = '';
   }
 
   function createAmbientLayer() {
@@ -2599,6 +2826,7 @@
 
     ambientLayer.appendChild(ambientCanvas);
     document.body.prepend(ambientLayer);
+    applyAmbientStyle();
     return true;
   }
 
@@ -2611,6 +2839,14 @@
     ambientRect = '';
   }
 
+  function resetAmbientVideoState() {
+    ambientLastTime = -1;
+    ambientSettle = 0;
+    ambientRect = '';
+    barCrop = { x: 0, y: 0 };
+    barLastCheck = 0;
+  }
+
   function stopAmbientLoop() {
     if (ambientFrame !== null) {
       cancelAnimationFrame(ambientFrame);
@@ -2618,7 +2854,7 @@
     }
 
     ambientVideo = null;
-    ambientLastTime = -1;
+    resetAmbientVideoState();
     document.documentElement.classList.remove('ts-ambient-active');
 
     if (ambientLayer) ambientLayer.hidden = true;
@@ -2638,7 +2874,7 @@
     if (key !== ambientRect) {
       ambientRect = key;
 
-      const spread = CONFIG.ambientGlow.spread;
+      const spread = ambient.spread / 100;
       const width = rect.width * spread;
       const height = rect.height * spread;
 
@@ -2654,21 +2890,105 @@
     return true;
   }
 
+  // Cuenta filas (o columnas) casi negras desde cada borde. Se usa la menor
+  // de las dos (arriba/abajo, izquierda/derecha): las franjas son simétricas
+  // y así una escena oscura en un solo lado no recorta la imagen.
+  function detectBars(video) {
+    if (barDetectionBroken) return;
+
+    if (!barCanvas) {
+      barCanvas = document.createElement('canvas');
+      barContext = barCanvas.getContext('2d', { willReadFrequently: true });
+    }
+
+    const width = 64;
+    const height = Math.max(8, Math.round(width * video.videoHeight / video.videoWidth));
+
+    if (barCanvas.width !== width) barCanvas.width = width;
+    if (barCanvas.height !== height) barCanvas.height = height;
+
+    let pixels;
+
+    try {
+      barContext.drawImage(video, 0, 0, width, height);
+      pixels = barContext.getImageData(0, 0, width, height).data;
+    } catch {
+      // Si el navegador no deja leer el video, no se recorta nada.
+      barDetectionBroken = true;
+      return;
+    }
+
+    const isDark = (x, y) => {
+      const i = (y * width + x) * 4;
+      return pixels[i] + pixels[i + 1] + pixels[i + 2] < 3 * 26;
+    };
+
+    const rowDark = y => {
+      for (let x = 0; x < width; x++) if (!isDark(x, y)) return false;
+      return true;
+    };
+
+    const columnDark = x => {
+      for (let y = 0; y < height; y++) if (!isDark(x, y)) return false;
+      return true;
+    };
+
+    let top = 0;
+    while (top < height / 2 && rowDark(top)) top++;
+    let bottom = 0;
+    while (bottom < height / 2 && rowDark(height - 1 - bottom)) bottom++;
+    let left = 0;
+    while (left < width / 2 && columnDark(left)) left++;
+    let right = 0;
+    while (right < width / 2 && columnDark(width - 1 - right)) right++;
+
+    const rows = Math.min(top, bottom);
+    const columns = Math.min(left, right);
+
+    // Una pantalla casi negra (fundidos, créditos) no cambia el recorte.
+    if (rows >= height * 0.4 || columns >= width * 0.4) return;
+
+    barCrop = { x: columns / width, y: rows / height };
+  }
+
   function drawAmbient(video, now) {
     if (video.readyState < 2 || !video.videoWidth) return;
 
-    const minimumGap = 1000 / CONFIG.ambientGlow.fps;
     const changed = video.currentTime !== ambientLastTime;
 
-    // Sin cambios de fotograma (pausa) no hay nada que dibujar.
-    if (!changed || now - ambientLastDraw < minimumGap) return;
+    // Con suavizado, tras una pausa se dibujan unos fotogramas más para que
+    // la mezcla termine de asentarse; después, nada.
+    if (changed) {
+      ambientSettle = 20;
+    } else if (ambientSettle <= 0) {
+      return;
+    }
 
-    const height = Math.max(8, Math.round(64 * video.videoHeight / video.videoWidth));
+    if (now - ambientLastDraw < 1000 / ambient.fps) return;
+    if (!changed) ambientSettle--;
+
+    if (ambient.cropBars && changed && now - barLastCheck > 700) {
+      barLastCheck = now;
+      detectBars(video);
+    }
+
+    const crop = ambient.cropBars ? barCrop : { x: 0, y: 0 };
+    const sx = video.videoWidth * crop.x;
+    const sy = video.videoHeight * crop.y;
+    const sw = video.videoWidth - sx * 2;
+    const sh = video.videoHeight - sy * 2;
+    const height = Math.max(8, Math.round(64 * sh / sw));
+    const first = ambientLastTime === -1;
 
     if (ambientCanvas.height !== height) ambientCanvas.height = height;
 
     try {
-      ambientContext.drawImage(video, 0, 0, ambientCanvas.width, ambientCanvas.height);
+      // Mezclar con lo anterior suaviza los cambios bruscos de color.
+      ambientContext.globalAlpha = first || ambient.smoothing === 0
+        ? 1
+        : 1 - ambient.smoothing / 100;
+      ambientContext.drawImage(video, sx, sy, sw, sh, 0, 0, ambientCanvas.width, ambientCanvas.height);
+      ambientContext.globalAlpha = 1;
       ambientLastDraw = now;
       ambientLastTime = video.currentTime;
     } catch {
@@ -2681,16 +3001,17 @@
 
     if (destroyed || !ambient.on) return;
 
-    const video = ambientVideo && ambientVideo.isConnected
-      ? ambientVideo
-      : findAmbientVideo();
+    const video = findAmbientVideo();
 
-    if (!video || isFullscreen()) {
+    if (!video) {
       stopAmbientLoop();
       return;
     }
 
-    ambientVideo = video;
+    if (video !== ambientVideo) {
+      ambientVideo = video;
+      resetAmbientVideoState();
+    }
 
     if (positionAmbient(video)) {
       document.documentElement.classList.add('ts-ambient-active');
@@ -2701,7 +3022,7 @@
   }
 
   // Se llama al iniciar, al navegar, al cambiar la pantalla completa y al
-  // tocar el interruptor: decide si la luz debe estar encendida.
+  // tocar el menú: decide si la luz debe estar encendida.
   function updateAmbient() {
     if (destroyed) return;
 
@@ -2722,8 +3043,7 @@
 
     if (ambientVideo !== video) {
       ambientVideo = video;
-      ambientLastTime = -1;
-      ambientRect = '';
+      resetAmbientVideoState();
     }
 
     if (ambientFrame === null) {
@@ -2758,11 +3078,30 @@
     updateAmbientUI();
   }
 
+  // Cambia uno o varios ajustes. save = false mientras se arrastra un
+  // control (vista previa en vivo); se guarda al soltarlo.
+  function setAmbientOptions(changes, save = true) {
+    ambient = parseAmbient(JSON.stringify({ ...ambient, ...changes }));
+    applyAmbientStyle();
+    if (save) saveAmbient();
+    scheduleAmbientCheck();
+    updateAmbientUI();
+  }
+
+  function resetAmbientOptions() {
+    setAmbientOptions({ ...CONFIG.ambientGlow.defaults });
+  }
+
+  function formatAmbientValue(setting, value) {
+    return `${value}${setting.unit}`;
+  }
+
   function updateAmbientUI() {
     if (!menu) return;
 
-    const toggle = menu.querySelector('.ts-ambient-toggle');
-    if (toggle) toggle.setAttribute('aria-checked', String(ambient.on));
+    menu.querySelectorAll('.ts-ambient-toggle').forEach(toggle => {
+      toggle.setAttribute('aria-checked', String(ambient.on));
+    });
 
     const status = menu.querySelector('.ts-ambient-status');
 
@@ -2771,6 +3110,26 @@
         ? 'Apagada'
         : (findAmbientVideo() ? 'En este video' : 'En los videos');
     }
+
+    menu.querySelectorAll('[data-ambient-key]').forEach(control => {
+      const key = control.dataset.ambientKey;
+      const setting = AMBIENT_SETTINGS.find(item => item.key === key);
+      if (!setting) return;
+
+      if (setting.toggle) {
+        control.setAttribute('aria-checked', String(ambient[key]));
+        return;
+      }
+
+      if (document.activeElement !== control) control.value = String(ambient[key]);
+
+      const output = control.closest('.ts-setting')?.querySelector('.ts-setting-value');
+      if (output) output.textContent = formatAmbientValue(setting, ambient[key]);
+    });
+
+    menu.querySelectorAll('.ts-settings-body').forEach(body => {
+      body.classList.toggle('ts-settings-off', !ambient.on);
+    });
   }
 
   function createAmbientPanel() {
@@ -2789,8 +3148,150 @@
     const status = document.createElement('span');
     status.className = 'ts-ambient-status';
 
-    panel.append(toggle, status);
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.className = 'ts-icon-button ts-ambient-gear';
+    gear.textContent = '⚙';
+    gear.title = 'Ajustes de la luz ambiental';
+    gear.setAttribute('aria-label', 'Ajustes de la luz ambiental');
+    gear.addEventListener('click', openAmbientSettings);
+
+    panel.append(toggle, status, gear);
     return panel;
+  }
+
+  function createSettingRow(setting) {
+    const row = document.createElement('div');
+    row.className = 'ts-setting';
+
+    if (setting.toggle) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'ts-toggle ts-setting-toggle';
+      toggle.setAttribute('role', 'switch');
+      toggle.dataset.ambientKey = setting.key;
+      toggle.append(...createSwitchContent(setting.label));
+      toggle.addEventListener('click', () => {
+        setAmbientOptions({ [setting.key]: !ambient[setting.key] });
+      });
+
+      row.classList.add('ts-setting-switch');
+      row.appendChild(toggle);
+      return row;
+    }
+
+    const id = `ts-ambient-${setting.key}`;
+
+    const head = document.createElement('div');
+    head.className = 'ts-setting-head';
+
+    const label = document.createElement('label');
+    label.htmlFor = id;
+    label.textContent = setting.label;
+
+    const value = document.createElement('span');
+    value.className = 'ts-setting-value';
+
+    head.append(label, value);
+
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.id = id;
+    range.className = 'ts-setting-range';
+    range.min = String(setting.min);
+    range.max = String(setting.max);
+    range.step = String(setting.step);
+    range.dataset.ambientKey = setting.key;
+
+    range.addEventListener('input', () => {
+      setAmbientOptions({ [setting.key]: Number(range.value) }, false);
+    });
+    range.addEventListener('change', () => {
+      setAmbientOptions({ [setting.key]: Number(range.value) });
+    });
+
+    row.append(head, range);
+    return row;
+  }
+
+  function createAmbientSettings() {
+    const view = document.createElement('div');
+    view.className = 'ts-settings';
+    view.hidden = true;
+
+    const top = document.createElement('div');
+    top.className = 'ts-settings-top';
+
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'ts-settings-back';
+    back.textContent = '← Temas';
+    back.addEventListener('click', () => closeAmbientSettings(true));
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'ts-toggle ts-ambient-toggle';
+    toggle.setAttribute('role', 'switch');
+    toggle.append(...createSwitchContent('✨ Luz ambiental'));
+    toggle.addEventListener('click', () => setAmbient(!ambient.on));
+
+    top.append(back, toggle);
+
+    const body = document.createElement('div');
+    body.className = 'ts-settings-body';
+
+    AMBIENT_SETTINGS.forEach(setting => {
+      if (setting.section) {
+        const title = document.createElement('div');
+        title.className = 'ts-settings-section';
+        title.textContent = setting.section;
+        body.appendChild(title);
+        return;
+      }
+
+      body.appendChild(createSettingRow(setting));
+    });
+
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'ts-settings-reset';
+    reset.textContent = 'Restablecer valores';
+    reset.addEventListener('click', resetAmbientOptions);
+
+    body.appendChild(reset);
+    view.append(top, body);
+    return view;
+  }
+
+  function isAmbientSettingsOpen() {
+    return Boolean(menu && menu.classList.contains('ts-view-settings'));
+  }
+
+  function openAmbientSettings() {
+    if (!menu) return;
+
+    const view = menu.querySelector('.ts-settings');
+    if (!view) return;
+
+    menu.classList.add('ts-view-settings');
+    view.hidden = false;
+    updateAmbientUI();
+
+    const back = view.querySelector('.ts-settings-back');
+    if (back) back.focus();
+  }
+
+  function closeAmbientSettings(returnFocus = false) {
+    if (!menu) return;
+
+    const view = menu.querySelector('.ts-settings');
+    menu.classList.remove('ts-view-settings');
+    if (view) view.hidden = true;
+
+    if (returnFocus) {
+      const gear = menu.querySelector('.ts-ambient-gear');
+      if (gear) gear.focus();
+    }
   }
 
   /* =========================
@@ -2914,7 +3415,7 @@
     menu.append(header, search, grid, empty);
     if (CONFIG.randomizer.available) menu.append(createRandomPanel());
     if (CONFIG.ambientGlow.available && CONFIG.ambientLights.enabled) {
-      menu.append(createAmbientPanel());
+      menu.append(createAmbientPanel(), createAmbientSettings());
     }
     menu.append(footer);
     menu.addEventListener('click', handleMenuClick);
@@ -3133,6 +3634,7 @@
 
     menu.hidden = false;
     menu.classList.remove('ts-menu-closing');
+    closeAmbientSettings(false);
     button.setAttribute('aria-expanded', 'true');
 
     updateMenu();
@@ -3448,7 +3950,13 @@
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        closeMenu(true);
+
+        // En los ajustes, Escape vuelve a la lista de temas.
+        if (isAmbientSettingsOpen()) {
+          closeAmbientSettings(true);
+        } else {
+          closeMenu(true);
+        }
         return;
       }
 
@@ -3548,6 +4056,7 @@
   function handleStorage(event) {
     if (event.key === CONFIG.ambientKey) {
       ambient = parseAmbient(event.newValue);
+      applyAmbientStyle();
       scheduleAmbientCheck();
       updateAmbientUI();
       return;
@@ -4102,7 +4611,9 @@
     setRandomMinutes,
     getRandom: () => ({ ...random }),
     setAmbient,
-    getAmbient: () => ({ ...ambient, active: ambientVideo !== null }),
+    getAmbient: () => ({ ...ambient, active: ambientVideo !== null, crop: { ...barCrop } }),
+    setAmbientOptions,
+    resetAmbientOptions,
     runtime: RUNTIME,
     getCurrentTheme: () => currentTheme
   };

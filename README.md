@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.4-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.4"></a>
+<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.5-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.5"></a>
 
 <a href="#-licencia"><img src="https://img.shields.io/badge/licencia-por%20definir-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia: por definir"></a>
 <img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
@@ -109,7 +109,7 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 <td valign="top">
 
 ### ✨ Luz ambiental propia
-El color del video se derrama alrededor del reproductor, difuminado. Solo trabaja mientras el video avanza y se apaga en pantalla completa. Se activa con un interruptor en el menú.
+El color del video se derrama alrededor del reproductor. Tiene su propio panel ⚙ para ajustar intensidad, difuminado, tamaño, suavizado, brillo, contraste, saturación y fluidez, e ignora las franjas negras.
 
 </td>
 <td valign="top">
@@ -137,6 +137,7 @@ El mismo archivo funciona como extensión independiente o pegado en otra extensi
 | Moverte por la lista | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>Inicio</kbd> <kbd>Fin</kbd>, y <kbd>Enter</kbd> para elegir |
 | Cerrar el menú | <kbd>Esc</kbd> o clic fuera |
 | Encender la luz ambiental | Interruptor ✨ del menú (encendida por defecto en la extensión) |
+| Ajustar la luz ambiental | ⚙ junto a “Luz ambiental”: los cambios se ven al momento y <kbd>Esc</kbd> vuelve a los temas |
 | Usarlo junto a otra extensión de luz ambiental | Apaga la luz propia: los fondos del video siguen transparentes para dejar ver el brillo de la otra |
 
 > [!TIP]
@@ -171,6 +172,9 @@ El mismo archivo funciona como extensión independiente o pegado en otra extensi
 
 **Luz ambiental**
 - Un lienzo de 64 px recibe cada fotograma y el navegador lo agranda y difumina detrás del reproductor.
+- Panel de ajustes con vista previa en vivo: intensidad, difuminado, tamaño, suavizado entre fotogramas, brillo, contraste, saturación y fotogramas por segundo, más un botón para restablecer.
+- Ignora las franjas negras de las películas para que la luz tome el color de la imagen.
+- Se puede activar solo en la vista normal, solo en la de cine o en ambas.
 - Solo dibuja cuando cambia el fotograma: en pausa no gasta nada.
 - Sigue al reproductor al desplazarte o cambiar de modo, y se apaga en pantalla completa y fuera de los videos.
 - Encendida por defecto en la extensión; apagada por defecto como script (donde suele haber otra extensión de luz).
@@ -313,9 +317,9 @@ Si un color no tiene suficiente contraste, `makeTheme()` lo aclara u oscurece so
 | `cursors.enabled` | `true` | Cursores del tema |
 | `lightSurfaceFix.enabled` | `true` | Oscurecer tarjetas blancas |
 | `ambientGlow.available` | `true` | `false` quita la luz ambiental |
-| `ambientGlow.intensity` / `blur` / `spread` | `0.85` / `60` / `1.22` | Fuerza, difuminado y tamaño de la luz |
+| `ambientGlow.defaults` | intensidad 85 %, difuminado 60 px… | Valores de fábrica de la luz (el resto se ajusta desde el menú) |
 
-**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `setAmbient(true|false)`, `getAmbient()`, `getCurrentTheme()`, `destroy()`. Como script la encuentras en la consola de la página; en la extensión vive en su entorno aislado.
+**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `setAmbient(true|false)`, `setAmbientOptions({ blur: 80 })`, `resetAmbientOptions()`, `getAmbient()`, `getCurrentTheme()`, `destroy()`. Como script la encuentras en la consola de la página; en la extensión vive en su entorno aislado.
 
 </details>
 

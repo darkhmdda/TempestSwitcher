@@ -7,13 +7,18 @@
      https://github.com/darkhmdda/TempestSwitcher · Licencia MIT
      ========================================================= */
 
-  const VERSION = '3.6';
+  const VERSION = '3.7';
+  // Edición: '' = completa. La edición Lite (sin luz ambiental propia) la
+  // genera scripts/build.mjs quitando los bloques marcados para ello.
+  const EDITION = '';
 
   const CONFIG = {
     storageKey: 'tempest-rebuilt-theme',
     favoritesKey: 'tempest-rebuilt-favorites',
     randomKey: 'tempest-rebuilt-random',
+    /* @ambient */
     ambientKey: 'tempest-rebuilt-ambient',
+    /* @end-ambient */
     styleId: 'tempest-v2-styles',
     buttonId: 'tempest-v2-switcher',
     menuId: 'tempest-v2-menu',
@@ -50,6 +55,7 @@
       enabled: true
     },
 
+    /* @ambient */
     // Luz ambiental propia: el color del video se derrama por detrás del
     // reproductor. Se enciende o apaga desde el menú. Si nadie la ha tocado,
     // empieza encendida en la extensión y apagada como script suelto (allí
@@ -75,6 +81,7 @@
         inTheater: true  // En la vista de cine
       }
     },
+    /* @end-ambient */
 
     // Algunas tarjetas (promos de Premium/Music, banners, encuestas) traen
     // su propio fondo blanco y no usan los colores del tema. Se detectan
@@ -756,6 +763,7 @@
   let shuffleBag = [];
   const history = [];
 
+  /* @ambient */
   // Luz ambiental: { on }. Sin valor guardado, depende de dónde se ejecuta.
   // Ajustes de la luz ambiental: los usa el menú y el lector de datos.
   const AMBIENT_SETTINGS = [
@@ -834,6 +842,7 @@
       // Funciona igual durante esta sesión.
     }
   }
+  /* @end-ambient */
 
   function saveRandom() {
     try {
@@ -1162,6 +1171,7 @@
         color: var(--ts-text) !important;
       }
 
+      /* @ambient */
       /* Luz ambiental propia: el <body> se vuelve transparente para que la
          capa (z-index -1) se vea; el fondo del tema lo sigue pintando <html>. */
       html.ts-ambient-active body {
@@ -1239,6 +1249,7 @@
           0 0 3px rgba(0, 0, 0, calc(var(--ts-ambient-text-shadow, .5) * .9)),
           0 0 10px rgba(0, 0, 0, calc(var(--ts-ambient-text-shadow, .5) * .7));
       }
+      /* @end-ambient */
     ` : ''}
 
     /* THEME CURSORS
@@ -2231,6 +2242,7 @@
       padding: 0 2px;
     }
 
+    /* @ambient */
     .ts-ambient {
       margin-top: 8px;
     }
@@ -2386,9 +2398,12 @@
       border-color: var(--ts-accent);
       color: var(--ts-accent);
     }
+    /* @end-ambient */
 
-    .ts-random-next,
-    .ts-ambient-status {
+    /* @ambient */
+    .ts-ambient-status,
+    /* @end-ambient */
+    .ts-random-next {
       margin-left: auto;
       font-variant-numeric: tabular-nums;
     }
@@ -2812,6 +2827,7 @@
     refreshThemeGrid(name);
   }
 
+  /* @ambient */
   /* =========================
      AMBIENT GLOW
      ========================= */
@@ -3472,6 +3488,7 @@
       if (gear) gear.focus();
     }
   }
+  /* @end-ambient */
 
   /* =========================
      BUTTON
@@ -3564,7 +3581,7 @@
     footer.className = 'ts-menu-footer';
 
     const version = document.createElement('span');
-    version.textContent = `TEMPEST V${VERSION}`;
+    version.textContent = `TEMPEST V${VERSION}${EDITION}`;
 
     const active = document.createElement('strong');
     active.className = 'ts-menu-active';
@@ -3593,16 +3610,20 @@
 
     menu.append(header, search, grid, empty);
     if (CONFIG.randomizer.available) menu.append(createRandomPanel());
+    /* @ambient */
     if (CONFIG.ambientGlow.available && CONFIG.ambientLights.enabled) {
       menu.append(createAmbientPanel(), createAmbientSettings());
     }
+    /* @end-ambient */
     menu.append(footer);
     menu.addEventListener('click', handleMenuClick);
 
     document.body.appendChild(menu);
     updateMenu();
     updateRandomUI();
+    /* @ambient */
     updateAmbientUI();
+    /* @end-ambient */
   }
 
   function handleMenuClick(event) {
@@ -3813,11 +3834,15 @@
 
     menu.hidden = false;
     menu.classList.remove('ts-menu-closing');
+    /* @ambient */
     closeAmbientSettings(false);
+    /* @end-ambient */
     button.setAttribute('aria-expanded', 'true');
 
     updateMenu();
+    /* @ambient */
     updateAmbientUI();
+    /* @end-ambient */
     startCountdown();
 
     // Cada apertura empieza con la lista completa.
@@ -4131,11 +4156,13 @@
         event.stopPropagation();
 
         // En los ajustes, Escape vuelve a la lista de temas.
+        /* @ambient */
         if (isAmbientSettingsOpen()) {
           closeAmbientSettings(true);
-        } else {
-          closeMenu(true);
+          return;
         }
+        /* @end-ambient */
+        closeMenu(true);
         return;
       }
 
@@ -4233,6 +4260,7 @@
 
   // El evento "storage" solo se dispara en las OTRAS pestañas.
   function handleStorage(event) {
+    /* @ambient */
     if (event.key === CONFIG.ambientKey) {
       ambient = parseAmbient(event.newValue);
       applyAmbientStyle();
@@ -4240,6 +4268,7 @@
       updateAmbientUI();
       return;
     }
+    /* @end-ambient */
 
     if (event.key === CONFIG.randomKey) {
       const wasOn = random.on;
@@ -4300,7 +4329,9 @@
     button.style.display = fullscreen ? 'none' : '';
 
     if (fullscreen) closeMenu(false);
+    /* @ambient */
     updateAmbient();
+    /* @end-ambient */
   }
 
   function queueFullscreenUpdate() {
@@ -4340,7 +4371,9 @@
     queueFullscreenUpdate();
     queueSurfaceScan(document.querySelector('ytd-app'));
     scheduleLogoFix();
+    /* @ambient */
     scheduleAmbientCheck();
+    /* @end-ambient */
   }
 
   /* =========================
@@ -4741,11 +4774,13 @@
     cancelPendingClose();
     clearRandomTimer();
     stopCountdown();
+    /* @ambient */
     if (ambientCheckTimer !== null) clearTimeout(ambientCheckTimer);
     stopAmbientLoop();
     removeAmbientLayer();
     ['--ts-ambient-video-shadow', '--ts-ambient-text-shadow', '--ts-ambient-intensity']
       .forEach(name => document.documentElement.style.removeProperty(name));
+    /* @end-ambient */
     removeSurfaceFix();
     document.removeEventListener(CLAIM_EVENT, handleClaim);
 
@@ -4791,10 +4826,12 @@
     setRandom,
     setRandomMinutes,
     getRandom: () => ({ ...random }),
+    /* @ambient */
     setAmbient,
     getAmbient: () => ({ ...ambient, active: ambientVideo !== null, crop: { ...barCrop } }),
     setAmbientOptions,
     resetAmbientOptions,
+    /* @end-ambient */
     runtime: RUNTIME,
     getCurrentTheme: () => currentTheme
   };
@@ -4837,7 +4874,9 @@
     // Si el aleatorizador estaba activo, sigue donde iba (si la hora ya
     // pasó mientras la página estaba cerrada, cambia enseguida).
     if (random.on) scheduleRandom(false);
+    /* @ambient */
     scheduleAmbientCheck();
+    /* @end-ambient */
   }
 
   applyTheme();

@@ -1,5 +1,8 @@
 # Ficha para la tienda de extensiones de Chrome
 
+> [!NOTE]
+> **En pausa.** La publicación queda aparcada de momento (requiere una cuenta de desarrollador de pago). Todo lo de aquí sigue preparado por si se retoma.
+
 Todo lo que pide el panel de desarrollador, listo para copiar y pegar.
 Las imágenes están en [`images/`](images) y el paquete se genera con:
 
@@ -15,7 +18,7 @@ Sale en `dist/tempest-switcher-<versión>.zip`, con `manifest.json` en la raíz,
 
 | Campo | Valor |
 | :-- | :-- |
-| Archivo | `dist/tempest-switcher-3.6.0.zip` |
+| Archivo | `dist/tempest-switcher-3.7.0.zip` |
 | Manifest | V3, sin permisos, un script de contenido en `https://www.youtube.com/*` |
 | Código remoto | No. Todo el código va dentro del paquete. |
 
@@ -127,7 +130,7 @@ https://github.com/darkhmdda/TempestSwitcher/blob/main/PRIVACY.md
 
 1. Crear la cuenta de desarrollador en el panel de la tienda de Chrome con tu cuenta de Google y pagar la cuota única de registro (5 USD).
 2. Verificar el correo de contacto que te pida el panel.
-3. «Nuevo elemento» → subir `dist/tempest-switcher-3.6.0.zip`.
+3. «Nuevo elemento» → subir `dist/tempest-switcher-3.7.0.zip`.
 4. Rellenar las pestañas con los textos de arriba y subir las imágenes.
 5. «Enviar para revisión». La primera revisión suele tardar de unos días a un par de semanas.
 

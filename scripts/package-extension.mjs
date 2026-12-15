@@ -16,7 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const extDir = join(root, 'extension');
 
 try {
-  execFileSync(process.execPath, [join(root, 'scripts', 'sync-extension.mjs'), '--check'], { stdio: 'inherit' });
+  execFileSync(process.execPath, [join(root, 'scripts', 'build.mjs'), '--check'], { stdio: 'inherit' });
 } catch {
   process.exit(1);
 }

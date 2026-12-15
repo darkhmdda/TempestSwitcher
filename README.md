@@ -4,7 +4,7 @@
 
 <br>
 
-<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.6-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.6"></a>
+<a href="https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/%E2%AC%87%20Descargar-v3.7-36CBE5?style=for-the-badge&labelColor=071B27" alt="Descargar v3.7"></a>
 
 <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-8BDBF2?style=flat-square&labelColor=102C3B" alt="Licencia MIT"></a>
 <img src="https://img.shields.io/badge/JavaScript-puro-B99AEF?style=flat-square&labelColor=102C3B" alt="JavaScript puro">
@@ -14,7 +14,7 @@
 
 **Viste la web de videos con los colores de tu personaje favorito.**<br>
 Fondos, botones, chips, cursores, logo y hasta la luz alrededor del video: todo cambia a la vez, y todo se sigue leyendo bien.<br>
-Úsalo como **extensión** o como **script** dentro de otra extensión: es el mismo archivo.
+Úsalo como **script** dentro de otra extensión, en edición **completa** o **Lite**, o como **extensión** propia.
 
 </div>
 
@@ -109,13 +109,13 @@ JavaScript puro en un único archivo. Se limpia solo si se vuelve a cargar y nun
 <td valign="top">
 
 ### ✨ Luz ambiental propia
-El color del video se derrama alrededor del reproductor en un degradado suave, también en la vista de cine. Panel ⚙ con vista previa en vivo, y apenas consume: se compone en un lienzo pequeño que el navegador solo estira.
+Solo en la edición completa. El color del video se derrama alrededor del reproductor en un degradado suave, también en la vista de cine. Panel ⚙ con vista previa en vivo, y apenas consume: se compone en un lienzo pequeño que el navegador solo estira.
 
 </td>
 <td valign="top">
 
-### 🧩 Extensión o script, tú eliges
-El mismo archivo funciona como extensión independiente o pegado en otra extensión. Si tienes las dos a la vez, la extensión toma el control y la otra copia se retira sola.
+### 🧩 Dos ediciones, tú eliges
+**Completa**, con su propia luz ambiental, o **Lite**, sin ella y más ligera, para usarla con la extensión de luz ambiental que ya tengas. Las dos dejan la página del video transparente para que esa luz se vea.
 
 </td>
 </tr>
@@ -197,9 +197,48 @@ El mismo archivo funciona como extensión independiente o pegado en otra extensi
 
 ## 🚀 Instalación
 
-Hay dos formas. Tu tema, favoritos y ajustes se comparten entre ambas.
+Elige una edición. Las dos tienen los 50 temas, favoritos, buscador, aleatorizador, atajos y cursores.
 
-### 🧩 Como extensión (recomendado)
+| Edición | Archivo | Para quién |
+| :-- | :-- | :-- |
+| ✨ **Completa** | [`tempest-switcher.js`](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js) | Quieres la luz ambiental incluida, con su panel de ajustes. |
+| 🍃 **Lite** | [`tempest-switcher-lite.js`](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher-lite.js) | Ya usas otra extensión de luz ambiental. Sin luz propia y un 23 % más ligera. |
+
+Tu tema, favoritos y aleatorizador se comparten entre ediciones, así que puedes cambiar de una a otra cuando quieras.
+
+### 📜 Como script (recomendado)
+
+Si ya usas una extensión que permite **añadir JavaScript personalizado** a las páginas de videos:
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 1 · Copia
+Abre la edición que prefieras ([completa](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js) o [Lite](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher-lite.js)) y cópiala entera.
+
+</td>
+<td width="33%" valign="top">
+
+### 2 · Pega
+Pégala en la opción de JavaScript personalizado de tu extensión, en lugar de la versión anterior, y guarda.
+
+</td>
+<td width="33%" valign="top">
+
+### 3 · Recarga
+Recarga la página: verás el botón 💧 **Rimuru** abajo a la derecha. Al pie del menú pone `TEMPEST V3.7` o `TEMPEST V3.7 LITE`.
+
+</td>
+</tr>
+</table>
+
+> [!TIP]
+> Con la edición Lite, deja activa tu extensión de luz ambiental: Tempest Switcher vuelve transparentes los fondos de la página del video para que su brillo se vea a través del tema.
+
+### 🧩 Como extensión
+
+Trae la edición completa.
 
 <table>
 <tr>
@@ -226,33 +265,6 @@ Pulsa **Cargar descomprimida** y elige la carpeta `extension`.
 
 Para actualizar, reemplaza la carpeta por la nueva y pulsa ↻ en la tarjeta de la extensión.
 
-### 📜 Como script
-
-Si ya usas una extensión que permite **añadir JavaScript personalizado** a las páginas de videos:
-
-<table>
-<tr>
-<td width="33%" valign="top">
-
-### 1 · Copia
-Abre el [script](https://raw.githubusercontent.com/darkhmdda/TempestSwitcher/main/tempest-switcher.js) y cópialo entero.
-
-</td>
-<td width="33%" valign="top">
-
-### 2 · Pega
-Pégalo en la opción de JavaScript personalizado de tu extensión y guarda.
-
-</td>
-<td width="33%" valign="top">
-
-### 3 · Recarga
-Recarga la página: verás el botón 💧 **Rimuru** abajo a la derecha.
-
-</td>
-</tr>
-</table>
-
 > [!NOTE]
 > Puedes tener las dos instaladas. La extensión manda y el script se queda en reposo; si quitas la extensión, el script vuelve a funcionar al recargar. Las copias anteriores a la v3.4 no saben retirarse: actualiza también el script.
 
@@ -274,18 +286,28 @@ node --check tempest-switcher.js
 ```
 
 ```bash
-node scripts/sync-extension.mjs
+node scripts/build.mjs
 ```
 
-Este último copia `tempest-switcher.js` a `extension/` y pone la versión en el `manifest.json`. Hazlo después de cada cambio; con `--check` solo comprueba que estén al día.
+Este último genera `tempest-switcher-lite.js`, copia la edición completa a `extension/` y pone la versión en el `manifest.json`. Hazlo después de cada cambio; con `--check` solo comprueba que todo esté al día.
+
+**Edición Lite.** Se edita solo `tempest-switcher.js`. Todo lo que pertenece a la luz ambiental propia está entre dos marcadores, cada uno en su propia línea, y `build.mjs` quita esos bloques para crear la Lite:
+
+```js
+/* @ambient */
+updateAmbient();
+/* @end-ambient */
+```
+
+Si añades código de la luz ambiental, enciérralo igual; el script avisa si en la Lite queda alguna referencia suelta.
 
 ```bash
 node scripts/package-extension.mjs
 ```
 
-Genera `dist/tempest-switcher-<versión>.zip` con la carpeta `extension/`, listo para subir a la tienda. Los textos de la ficha y las imágenes están en [`store/`](store/FICHA.md).
+Genera `dist/tempest-switcher-<versión>.zip` con la carpeta `extension/`, listo para subir a la tienda. Los textos de la ficha y las imágenes están en [`store/`](store/FICHA.md) (la publicación está en pausa).
 
-**Estructura.** Todo vive en `tempest-switcher.js`, dentro de una función autoejecutable. La extensión solo añade `manifest.json`, los iconos y `boot.js`, que le avisa al script de que corre como extensión.
+**Estructura.** Todo vive en `tempest-switcher.js` (la Lite se genera a partir de él), dentro de una función autoejecutable. La extensión solo añade `manifest.json`, los iconos y `boot.js`, que le avisa al script de que corre como extensión.
 
 | Bloque | Qué hace |
 | :-- | :-- |
@@ -328,7 +350,7 @@ Si un color no tiene suficiente contraste, `makeTheme()` lo aclara u oscurece so
 | `ambientGlow.available` | `true` | `false` quita la luz ambiental |
 | `ambientGlow.defaults` | intensidad 85 %, difuminado 60 px… | Valores de fábrica de la luz (el resto se ajusta desde el menú) |
 
-**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `setAmbient(true|false)`, `setAmbientOptions({ blur: 80 })`, `resetAmbientOptions()`, `getAmbient()`, `getCurrentTheme()`, `destroy()`. Como script la encuentras en la consola de la página; en la extensión vive en su entorno aislado.
+**API en consola** (`window.__TEMPEST_SWITCHER_V2__`): `selectTheme(nombre)`, `cycleTheme()`, `previousTheme()`, `setRandom(true|false)`, `setRandomMinutes(n)`, `getRandom()`, `setAmbient(true|false)`, `setAmbientOptions({ blur: 80 })`, `resetAmbientOptions()`, `getAmbient()` (estas cuatro, solo en la edición completa), `getCurrentTheme()`, `destroy()`. Como script la encuentras en la consola de la página; en la extensión vive en su entorno aislado.
 
 </details>
 

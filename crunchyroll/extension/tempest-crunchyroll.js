@@ -1,6 +1,10 @@
 (() => {
   'use strict';
 
+  // Todo Tempest vive dentro de start(): así se puede apagar y volver a
+  // encender desde el menú del icono de la extensión (ver el final).
+  function start() {
+
   /* =========================================================
      --------------- TEMPEST SWITCHER · CRUNCHYROLL ---------------
      Temas de anime y ventana flotante para la web de Crunchyroll.
@@ -11,7 +15,7 @@
      el generador de temas y la lista de temas de tempest-switcher.js.
      Genera con: node scripts/build.mjs */
 
-  const VERSION = '1.3';
+  const VERSION = '1.4';
 
   const CONFIG = {
     themeKey: 'tempest-cr-theme',
@@ -1279,8 +1283,10 @@
     if (returnFocus) button.focus();
   }
 
+  let destroyed = false;
+
   function createUI() {
-    if (button || !document.body) return;
+    if (destroyed || button || !document.body) return;
 
     button = el('button');
     button.id = 'tcr-button';
@@ -1560,6 +1566,9 @@
   }
 
   function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    document.removeEventListener('DOMContentLoaded', createUI);
     headObserver.disconnect();
     document.removeEventListener('keydown', handleKeys, true);
     document.removeEventListener('pointerdown', handleOutsideClick, true);
@@ -1623,5 +1632,39 @@
     createUI();
   } else {
     document.addEventListener('DOMContentLoaded', createUI, { once: true });
+  }
+  }
+
+  /* =========================
+     ENCENDIDO / APAGADO
+     =========================
+     El menú del icono de la extensión (clic derecho) guarda
+     { enabled: false } en chrome.storage. Si el script se usa fuera de la
+     extensión, simplemente arranca. */
+
+  const ENABLED_KEY = 'enabled';
+  const storage = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+
+  function setEnabled(on) {
+    const running = window.__TEMPEST_CRUNCHYROLL__;
+    if (on && !running) start();
+    else if (!on && running) running.destroy();
+  }
+
+  if (!storage) {
+    start();
+    return;
+  }
+
+  try {
+    storage.get(ENABLED_KEY, data => {
+      setEnabled(!(data && data[ENABLED_KEY] === false));
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && changes[ENABLED_KEY]) setEnabled(changes[ENABLED_KEY].newValue !== false);
+    });
+  } catch {
+    // Extensión recargada o sin permiso de storage: se arranca igual.
+    start();
   }
 })();

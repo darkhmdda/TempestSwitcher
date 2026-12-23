@@ -1,5 +1,6 @@
-// Tempest Switcher CR · menú del icono de la extensión (clic derecho):
-// "Desactivar Tempest Switcher" / "Activar Tempest Switcher".
+// Tempest Switcher CR · encendido y apagado desde el icono de la extensión:
+// - clic normal: activa o desactiva al momento;
+// - clic derecho: "Desactivar Tempest Switcher" / "Activar Tempest Switcher".
 // El estado se guarda en chrome.storage.local y las pestañas de
 // Crunchyroll abiertas se apagan o encienden al momento, sin recargar.
 
@@ -19,7 +20,8 @@ async function refresh() {
   await chrome.action.setBadgeText({ text: on ? '' : 'OFF' });
   await chrome.action.setBadgeBackgroundColor({ color: '#555555' });
   await chrome.action.setTitle({
-    title: on ? 'Tempest Switcher CR' : 'Tempest Switcher CR (desactivado)'
+    title: on ? 'Tempest Switcher CR: activado (clic para desactivar)'
+      : 'Tempest Switcher CR: desactivado (clic para activar)'
   });
 }
 
@@ -39,10 +41,16 @@ function createMenu() {
 chrome.runtime.onInstalled.addListener(createMenu);
 chrome.runtime.onStartup.addListener(createMenu);
 
-chrome.contextMenus.onClicked.addListener(async info => {
-  if (info.menuItemId !== MENU_ID) return;
+async function toggle() {
   await chrome.storage.local.set({ [KEY]: !(await isEnabled()) });
+}
+
+chrome.contextMenus.onClicked.addListener(info => {
+  if (info.menuItemId === MENU_ID) toggle();
 });
+
+// Clic normal en el icono (no hay ventana emergente, así que llega aquí).
+chrome.action.onClicked.addListener(() => toggle());
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[KEY]) refresh();

@@ -15,7 +15,7 @@
      el generador de temas y la lista de temas de tempest-switcher.js.
      Genera con: node scripts/build.mjs */
 
-  const VERSION = '1.4';
+  const VERSION = '1.5';
 
   const CONFIG = {
     themeKey: 'tempest-cr-theme',

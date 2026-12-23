@@ -11,7 +11,7 @@
      el generador de temas y la lista de temas de tempest-switcher.js.
      Genera con: node scripts/build.mjs */
 
-  const VERSION = '1.1';
+  const VERSION = '1.2';
 
   const CONFIG = {
     themeKey: 'tempest-cr-theme',
@@ -316,8 +316,10 @@
     return el;
   }
 
-  function setVariables(theme) {
-    const root = document.documentElement.style;
+  // Las variables van en una regla :root de la hoja propia y no en el
+  // atributo style de <html>: Crunchyroll vuelve a dibujar la página al
+  // arrancar y borra ese atributo.
+  function variablesCss(theme) {
     const vars = {
       '--tcr-bg': theme.bg,
       '--tcr-surface': theme.surface,
@@ -330,14 +332,15 @@
       '--tcr-accent-2': theme.accent2,
       '--tcr-on-accent': contrastRatio(theme.accent, '#000000') >= contrastRatio(theme.accent, '#FFFFFF') ? '#000000' : '#FFFFFF'
     };
-    Object.entries(vars).forEach(([key, value]) => root.setProperty(key, value));
+    return `:root{${Object.entries(vars).map(([key, value]) => `${key}:${value}`).join(';')}}`;
   }
 
   let paletteFrame = null;
 
   function renderPalette() {
     paletteFrame = null;
-    ensureStyle(STYLE_ID).textContent = buildPaletteCss(getTheme());
+    const theme = getTheme();
+    ensureStyle(STYLE_ID).textContent = variablesCss(theme) + '\n' + buildPaletteCss(theme);
     ensureStyle(UI_STYLE_ID);
   }
 
@@ -346,7 +349,6 @@
   }
 
   function applyTheme() {
-    setVariables(getTheme());
     renderPalette();
     updateUI();
   }
@@ -398,8 +400,12 @@
   // Lo que la paleta no cubre: fondo base (antes de que carguen las hojas),
   // selección de texto, barra de desplazamiento y el selector propio.
   const UI_CSS = `
-    html, body {
-      background-color: var(--tcr-bg) !important;
+    /* El fondo va en <body> y nunca en <html>: así el navegador lo extiende
+       a toda la ventana por debajo de todo, como hace Crunchyroll. Si <html>
+       tuviera fondo propio, el de <body> taparía la imagen de portada de
+       las series, que está detrás (z-index -1). */
+    body {
+      background-color: var(--tcr-bg, #000) !important;
     }
 
     ::selection {
@@ -1002,9 +1008,23 @@
     }
   }
 
+  // Comprueba que lo nuestro siga en la página (el redibujado inicial de
+  // Crunchyroll puede quitar hojas de estilo y nodos añadidos).
+  function repair() {
+    const palette = document.getElementById(STYLE_ID);
+    const ui = document.getElementById(UI_STYLE_ID);
+    if (!ui) ensureStyle(UI_STYLE_ID).textContent = UI_CSS;
+    if (!palette || !palette.textContent) queuePalette();
+    if (document.body) {
+      if (button && !button.isConnected) document.body.append(button);
+      if (menu && !menu.isConnected) document.body.append(menu);
+    }
+  }
+
   const headObserver = new MutationObserver(() => {
     if (scanAll()) queuePalette();
     createUI();
+    repair();
     queuePipButton();
   });
 
@@ -1033,9 +1053,6 @@
     if (pipFrame !== null) cancelAnimationFrame(pipFrame);
     if (pendingScan !== null) clearTimeout(pendingScan);
     [STYLE_ID, UI_STYLE_ID, 'tcr-button', 'tcr-menu', PIP_WRAPPER_ID, PIP_ID].forEach(id => document.getElementById(id)?.remove());
-    ['--tcr-bg', '--tcr-surface', '--tcr-surface-2', '--tcr-hover', '--tcr-border', '--tcr-text',
-      '--tcr-muted', '--tcr-accent', '--tcr-accent-2', '--tcr-on-accent']
-      .forEach(name => document.documentElement.style.removeProperty(name));
     if (window[INSTANCE_KEY] === instance) delete window[INSTANCE_KEY];
   }
 
@@ -1057,7 +1074,6 @@
      ========================= */
 
   ensureStyle(UI_STYLE_ID).textContent = UI_CSS;
-  setVariables(getTheme());
   scanAll();
   renderPalette();
 

@@ -29,6 +29,7 @@ Son **independientes**: se cargan por separado y no se mezclan.
   - De momento ofrece solo 10 temas, listados en `CONFIG.themes`: Black Clover y The Quintessential Quintuplets.
   - Crunchyroll no tiene variables de color, y sus clases llevan sufijos que cambian (`bloque__elem--Hash5`). Por eso el motor lee sus hojas de estilo y copia cada regla con un color de su paleta (grises, naranja, turquesa), sustituyéndolo por el color del tema. No escribas selectores con sus hashes. Si hace falta un selector, usa `data-testid`, ids o `[class*="prefijo"]`.
   - El reproductor (Bitmovin) va en la página, sin iframe. Tiene `data-testid` estables, como `play-pause-button`, `skip-intro-icon` o `next-episode-button`.
+  - **No se implementan las funciones de Improve Crunchyroll**: el dueño sigue usando esa extensión aparte. TS para Crunchyroll sí incluye la ventana flotante (PiP): un botón junto a pantalla completa, que copia las clases de los botones de Crunchyroll, y la tecla P. Sustituye a la extensión de PiP que usaba antes.
   - Se prueba con páginas guardadas por el dueño (.mhtml) servidas como si fueran crunchyroll.com. Esas páginas tienen datos de su cuenta: nunca las subas al repositorio.
 
 ## Uso real

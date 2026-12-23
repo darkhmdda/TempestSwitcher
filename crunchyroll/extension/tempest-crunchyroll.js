@@ -3,7 +3,7 @@
 
   /* =========================================================
      --------------- TEMPEST SWITCHER · CRUNCHYROLL ---------------
-     Temas de anime para la web de Crunchyroll.
+     Temas de anime y ventana flotante para la web de Crunchyroll.
      https://github.com/darkhmdda/TempestSwitcher · Licencia MIT
      =========================================================
      Este archivo es la FUENTE. La extensión usa la copia generada en
@@ -11,7 +11,7 @@
      el generador de temas y la lista de temas de tempest-switcher.js.
      Genera con: node scripts/build.mjs */
 
-  const VERSION = '1.0';
+  const VERSION = '1.1';
 
   const CONFIG = {
     themeKey: 'tempest-cr-theme',
@@ -27,7 +27,7 @@
     defaultTheme: 'Asta',
 
     // Teclas sin modificadores; nunca mientras escribes.
-    keys: { next: 'n', back: 'b' }
+    keys: { next: 'n', back: 'b', pip: 'p' }
   };
 
   const INSTANCE_KEY = '__TEMPEST_CRUNCHYROLL__';
@@ -899,6 +899,16 @@
       background-color: #000 !important;
     }
 
+    /* Botón de ventana flotante: activo, con el color del tema. */
+    #tcr-pip-button[aria-pressed="true"] {
+      color: var(--tcr-accent) !important;
+    }
+
+    #tcr-pip-button svg {
+      width: 24px;
+      height: 24px;
+    }
+
     #tcr-button {
       position: fixed;
       right: 22px;
@@ -1290,11 +1300,119 @@
 
     const foot = el('div', 'tcr-foot');
     activeLabel = el('strong');
-    foot.append(el('span', '', `TEMPEST CR V${VERSION} · N/B tema · F fav`), activeLabel);
+    foot.append(el('span', '', `TEMPEST CR V${VERSION} · N/B tema · P flotante`), activeLabel);
 
     menu.append(head, search, grid, foot);
     document.body.append(menu, button);
     updateUI();
+  }
+
+  /* =========================
+     VENTANA FLOTANTE (PiP)
+     ========================= */
+
+  // Un botón más en la barra del reproductor, junto a pantalla completa,
+  // con el mismo aspecto que los de Crunchyroll (copia sus clases en vez de
+  // escribirlas, porque cambian). Tecla P.
+  // Los subtítulos de Crunchyroll no van dentro del video, así que la
+  // ventana flotante del navegador los muestra sin subtítulos.
+
+  const PIP_ID = 'tcr-pip-button';
+  const PIP_WRAPPER_ID = 'tcr-pip-control';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let pipFrame = null;
+
+  function findVideo() {
+    return document.querySelector('#player-container video') ||
+      document.querySelector('video[id^="bitmovinplayer-video"]');
+  }
+
+  function pipAvailable() {
+    return !!document.pictureInPictureEnabled;
+  }
+
+  function createPipIcon(className) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    if (className) svg.setAttribute('class', className);
+    const frame = document.createElementNS(SVG_NS, 'path');
+    frame.setAttribute('d', 'M3 5h18a1 1 0 0 1 1 1v6h-2V7H4v10h7v2H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z');
+    frame.setAttribute('fill', 'currentColor');
+    const mini = document.createElementNS(SVG_NS, 'rect');
+    mini.setAttribute('x', '13');
+    mini.setAttribute('y', '13');
+    mini.setAttribute('width', '9');
+    mini.setAttribute('height', '6');
+    mini.setAttribute('rx', '1');
+    mini.setAttribute('fill', 'currentColor');
+    svg.append(frame, mini);
+    return svg;
+  }
+
+  function updatePipButton() {
+    const pipButton = document.getElementById(PIP_ID);
+    if (!pipButton) return;
+    const active = !!document.pictureInPictureElement;
+    const label = active ? 'Salir de la ventana flotante (P)' : 'Ventana flotante (P)';
+    pipButton.setAttribute('aria-pressed', String(active));
+    pipButton.setAttribute('aria-label', label);
+    pipButton.title = label;
+  }
+
+  function ensurePipButton() {
+    pipFrame = null;
+    if (!pipAvailable()) return;
+    const stack = document.querySelector('[data-testid="bottom-right-controls-stack"]');
+    if (!stack || stack.querySelector('#' + PIP_ID)) return;
+
+    const fullscreen = stack.querySelector('[data-testid="fullscreen-button"]');
+    const model = fullscreen || stack.querySelector('button');
+    const modelIcon = model && model.querySelector('svg');
+
+    const pipButton = document.createElement('button');
+    pipButton.id = PIP_ID;
+    pipButton.type = 'button';
+    if (model) pipButton.className = model.className;
+    pipButton.append(createPipIcon(modelIcon ? modelIcon.getAttribute('class') : ''));
+    pipButton.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      togglePip();
+    });
+
+    // Cada botón de la barra va dentro de un <div> propio: se copia ese
+    // envoltorio y el nuestro se coloca justo antes del de pantalla completa.
+    let anchor = fullscreen;
+    while (anchor && anchor.parentElement !== stack) anchor = anchor.parentElement;
+    const wrapper = document.createElement('div');
+    wrapper.id = PIP_WRAPPER_ID;
+    if (anchor && anchor !== fullscreen) wrapper.className = anchor.className;
+    wrapper.append(pipButton);
+    stack.insertBefore(anchor && anchor !== fullscreen ? wrapper : pipButton, anchor || null);
+    updatePipButton();
+  }
+
+  function queuePipButton() {
+    if (pipFrame === null) pipFrame = requestAnimationFrame(ensurePipButton);
+  }
+
+  async function togglePip() {
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        return;
+      }
+      const video = findVideo();
+      if (!video) return;
+      video.disablePictureInPicture = false;
+      await video.requestPictureInPicture();
+    } catch (error) {
+      // Sin video cargado todavía, o el navegador lo rechazó.
+      console.warn('[Tempest CR] Ventana flotante no disponible:', error && error.message);
+    } finally {
+      updatePipButton();
+    }
   }
 
   /* =========================
@@ -1320,6 +1438,13 @@
         event.isComposing || isTyping(event)) return;
 
     const key = event.key.toLowerCase();
+    if (key === CONFIG.keys.pip) {
+      if (!pipAvailable() || !findVideo()) return;
+      event.preventDefault();
+      event.stopPropagation();
+      togglePip();
+      return;
+    }
     if (key !== CONFIG.keys.next && key !== CONFIG.keys.back) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1360,6 +1485,7 @@
   const headObserver = new MutationObserver(() => {
     if (scanAll()) queuePalette();
     createUI();
+    queuePipButton();
   });
 
   let pendingScan = null;
@@ -1381,9 +1507,12 @@
     document.removeEventListener('load', handleSheetLoad, true);
     document.removeEventListener('fullscreenchange', updateFullscreen);
     window.removeEventListener('storage', handleStorage);
+    document.removeEventListener('enterpictureinpicture', updatePipButton, true);
+    document.removeEventListener('leavepictureinpicture', updatePipButton, true);
     if (paletteFrame !== null) cancelAnimationFrame(paletteFrame);
+    if (pipFrame !== null) cancelAnimationFrame(pipFrame);
     if (pendingScan !== null) clearTimeout(pendingScan);
-    [STYLE_ID, UI_STYLE_ID, 'tcr-button', 'tcr-menu'].forEach(id => document.getElementById(id)?.remove());
+    [STYLE_ID, UI_STYLE_ID, 'tcr-button', 'tcr-menu', PIP_WRAPPER_ID, PIP_ID].forEach(id => document.getElementById(id)?.remove());
     ['--tcr-bg', '--tcr-surface', '--tcr-surface-2', '--tcr-hover', '--tcr-border', '--tcr-text',
       '--tcr-muted', '--tcr-accent', '--tcr-accent-2', '--tcr-on-accent']
       .forEach(name => document.documentElement.style.removeProperty(name));
@@ -1398,6 +1527,7 @@
     previousTheme,
     getCurrentTheme: () => currentTheme,
     getThemes: () => [...NAMES],
+    togglePip,
     getStats: () => ({ rules: extracted.length })
   };
   window[INSTANCE_KEY] = instance;
@@ -1416,6 +1546,9 @@
   document.addEventListener('load', handleSheetLoad, true);
   document.addEventListener('fullscreenchange', updateFullscreen);
   window.addEventListener('storage', handleStorage);
+  // Estos eventos no suben por el árbol: se escuchan en fase de captura.
+  document.addEventListener('enterpictureinpicture', updatePipButton, true);
+  document.addEventListener('leavepictureinpicture', updatePipButton, true);
   headObserver.observe(document.documentElement, { childList: true, subtree: true });
   retryPendingSheets();
 

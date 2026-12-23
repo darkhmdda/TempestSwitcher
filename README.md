@@ -11,10 +11,12 @@
 <img src="https://img.shields.io/badge/dependencias-0-36CBE5?style=flat-square&labelColor=102C3B" alt="Cero dependencias">
 <img src="https://img.shields.io/badge/temas-50-8BDBF2?style=flat-square&labelColor=102C3B" alt="50 temas">
 <img src="https://img.shields.io/badge/extensi%C3%B3n-Manifest%20V3-B99AEF?style=flat-square&labelColor=102C3B" alt="Extensión Manifest V3">
+<img src="https://img.shields.io/badge/Tempest%20CR-v1.5-E879C8?style=flat-square&labelColor=102C3B" alt="Tempest Switcher CR v1.5">
 
 **Viste la web de videos con los colores de tu personaje favorito.**<br>
 Fondos, botones, chips, cursores, logo y hasta la luz alrededor del video: todo cambia a la vez, y todo se sigue leyendo bien.<br>
-Úsalo como **script** dentro de otra extensión, en edición **completa** o **Lite**, o como **extensión** propia.
+Úsalo como **script** dentro de otra extensión, en edición **completa** o **Lite**, o como **extensión** propia.<br>
+Y ahora también en la web de anime, con **[Tempest Switcher CR](#-tempest-switcher-cr)**: temas, favoritos y ventana flotante.
 
 </div>
 
@@ -289,7 +291,7 @@ node --check tempest-switcher.js
 node scripts/build.mjs
 ```
 
-Este último genera `tempest-switcher-lite.js`, copia la edición completa a `extension/` y pone la versión en el `manifest.json`. Hazlo después de cada cambio; con `--check` solo comprueba que todo esté al día.
+Este último genera `tempest-switcher-lite.js`, copia la edición completa a `extension/` y pone la versión en el `manifest.json`; también genera la extensión de [Tempest Switcher CR](#-tempest-switcher-cr). Hazlo después de cada cambio; con `--check` solo comprueba que todo esté al día.
 
 **Edición Lite.** Se edita solo `tempest-switcher.js`. Todo lo que pertenece a la luz ambiental propia está entre dos marcadores, cada uno en su propia línea, y `build.mjs` quita esos bloques para crear la Lite:
 
@@ -356,6 +358,110 @@ Si un color no tiene suficiente contraste, `makeTheme()` lo aclara u oscurece so
 
 <img src="docs/readme/divider.svg" alt="" width="100%">
 
+## 🍥 Tempest Switcher CR
+
+Una **extensión aparte**, en este mismo repositorio, que viste la **web de anime en streaming** con los mismos temas. Es independiente de la de videos: se instala por separado y cada una guarda sus propios ajustes.
+
+<div align="center">
+<img src="docs/readme/crunchyroll.webp" alt="El selector de Tempest Switcher CR abierto, con favoritos y los temas de Black Clover y The Quintessential Quintuplets, sobre una página de anime de demostración con el tema Noelle" width="100%">
+<br>
+<sub>El selector con el tema Noelle. Detrás, la página original (izquierda) y con el tema Yami (derecha).</sub>
+</div>
+
+<br>
+
+<div align="center">
+<img src="docs/readme/crunchyroll-themes.webp" alt="Seis capturas de la misma página de anime: la original y cinco temas" width="100%">
+<br>
+<sub>La página original y cinco de sus diez temas.</sub>
+</div>
+
+<br>
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎨 10 temas, toda la página
+Black Clover y The Quintessential Quintuplets. Fondos, tarjetas, botones, iconos, barras de progreso y ventanas cambian de color, y las portadas e imágenes de las series se quedan como están.
+
+</td>
+<td width="50%" valign="top">
+
+### 🪟 Ventana flotante
+Un botón junto a pantalla completa, con el mismo aspecto que los del reproductor, o la tecla <kbd>P</kbd>: el episodio sigue en una ventana pequeña mientras navegas.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+### ⚡ Ligera
+Cambia los colores de la página en su sitio, sin duplicar sus estilos: el menú y el desplazamiento van fluidos, y cambiar de tema es casi instantáneo.
+
+</td>
+<td width="50%" valign="top">
+
+### ⏻ Encendido con un clic
+Clic en el icono de la extensión para activarla o desactivarla al momento, sin recargar. El clic derecho ofrece lo mismo, y el icono muestra **OFF** mientras está apagada.
+
+</td>
+</tr>
+</table>
+
+| Quiero… | Cómo |
+| :-- | :-- |
+| Abrir el selector | Botón flotante abajo a la derecha |
+| Siguiente / anterior tema | <kbd>N</kbd> / <kbd>B</kbd> (con 2 o más favoritos, solo recorren tus favoritos) |
+| Guardar un favorito | ☆ en la tarjeta, o <kbd>F</kbd> con el tema enfocado |
+| Buscar un tema | Escribe en el buscador del menú |
+| Ventana flotante | Botón junto a pantalla completa, o <kbd>P</kbd> en un episodio |
+| Apagar o encender Tempest | Clic en el icono de la extensión (o clic derecho → *Desactivar Tempest Switcher*) |
+
+### Instalación
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 1 · Descarga
+Baja el [ZIP del proyecto](https://github.com/darkhmdda/TempestSwitcher/archive/refs/heads/main.zip) y descomprímelo.
+
+</td>
+<td width="33%" valign="top">
+
+### 2 · Activa
+Abre la página de extensiones de tu navegador y activa el **modo de desarrollador**.
+
+</td>
+<td width="33%" valign="top">
+
+### 3 · Carga
+Pulsa **Cargar descomprimida** y elige la carpeta `crunchyroll/extension`.
+
+</td>
+</tr>
+</table>
+
+Fija el icono en la barra para tenerlo a un clic. Para actualizar, reemplaza la carpeta y pulsa ↻ en la tarjeta de la extensión.
+
+<details>
+<summary><b>🛠️ Desarrollo</b></summary>
+
+<br>
+
+Se edita `crunchyroll/src/tempest-crunchyroll.js` y después se ejecuta `node scripts/build.mjs`, que genera `crunchyroll/extension/tempest-crunchyroll.js`. Los temas no se copian a mano: el bloque entre `/* @shared:start */` y `/* @shared:end */` de `tempest-switcher.js` (generador y lista de temas) se inserta en el lugar del marcador `/* @shared */`. Para ofrecer otro tema basta con añadir su nombre a `CONFIG.themes`.
+
+La página no tiene variables de color propias y sus clases cambian con cada actualización, así que el motor no usa selectores fijos: lee sus hojas de estilo, reconoce los colores de su paleta (grises, naranja y turquesa) y los cambia por los del tema directamente en cada regla. Al desactivarse, devuelve los valores originales.
+
+`background.js` maneja el icono: guarda `enabled` en el almacenamiento de la extensión y el script se apaga o arranca al momento en las pestañas abiertas.
+
+**API en consola** (en el entorno aislado de la extensión, `window.__TEMPEST_CRUNCHYROLL__`): `selectTheme(nombre)`, `nextTheme()`, `previousTheme()`, `getCurrentTheme()`, `getThemes()`, `togglePip()`, `getStats()`, `destroy()`.
+
+</details>
+
+<img src="docs/readme/divider.svg" alt="" width="100%">
+
 ## 🎭 Los 50 temas
 
 | Serie | Temas |
@@ -395,7 +501,7 @@ Tempest Switcher se publica bajo la [licencia MIT](LICENSE): puedes usarlo, copi
 
 La extensión no recoge ni envía datos: ver la [política de privacidad](PRIVACY.md).
 
-Tempest Switcher es un proyecto de fans sin relación con los autores de las series ni con la plataforma de videos. Los nombres de personajes y series pertenecen a sus dueños; el script no incluye imágenes ni material de esas obras.
+Tempest Switcher es un proyecto de fans sin relación con los autores de las series ni con las plataformas de videos y de anime. Los nombres de personajes y series pertenecen a sus dueños; el script no incluye imágenes ni material de esas obras.
 
 <br>
 

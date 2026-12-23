@@ -1,0 +1,947 @@
+(() => {
+  'use strict';
+
+  /* =========================================================
+     --------------- TEMPEST SWITCHER · CRUNCHYROLL ---------------
+     Temas de anime para la web de Crunchyroll.
+     https://github.com/darkhmdda/TempestSwitcher · Licencia MIT
+     =========================================================
+     Este archivo es la FUENTE. La extensión usa la copia generada en
+     crunchyroll/extension/, donde el marcador de abajo se sustituye por
+     el generador de temas y la lista de temas de tempest-switcher.js.
+     Genera con: node scripts/build.mjs */
+
+  const VERSION = '1.0';
+
+  const CONFIG = {
+    themeKey: 'tempest-cr-theme',
+    favoritesKey: 'tempest-cr-favorites',
+    historySize: 30,
+
+    // Temas que se ofrecen en Crunchyroll, por nombre (los colores salen
+    // de la lista común). Para añadir uno, escribe aquí su nombre.
+    themes: [
+      'Asta', 'Luck', 'Magna', 'Noelle', 'Yami',
+      'Ichika', 'Itsuki', 'Miku', 'Nino', 'Yotsuba'
+    ],
+    defaultTheme: 'Asta',
+
+    // Teclas sin modificadores; nunca mientras escribes.
+    keys: { next: 'n', back: 'b' }
+  };
+
+  const INSTANCE_KEY = '__TEMPEST_CRUNCHYROLL__';
+
+  /* @shared */
+
+  const NAMES = THEME_NAMES.filter(name => CONFIG.themes.includes(name));
+
+  // Una copia anterior (p. ej. al recargar la extensión) se retira.
+  try {
+    window[INSTANCE_KEY]?.destroy?.();
+  } catch {
+    // Copia rota: se ignora.
+  }
+
+  /* =========================
+     DATOS GUARDADOS
+     ========================= */
+
+  function readTheme() {
+    try {
+      const saved = localStorage.getItem(CONFIG.themeKey);
+      if (NAMES.includes(saved)) return saved;
+    } catch {
+      // Sin almacenamiento: tema por defecto.
+    }
+    return NAMES.includes(CONFIG.defaultTheme) ? CONFIG.defaultTheme : NAMES[0];
+  }
+
+  function readFavorites() {
+    try {
+      const list = JSON.parse(localStorage.getItem(CONFIG.favoritesKey) || '[]');
+      return new Set(Array.isArray(list) ? list.filter(name => NAMES.includes(name)) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function store(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Funciona igual durante esta sesión.
+    }
+  }
+
+  let currentTheme = readTheme();
+  let favorites = readFavorites();
+  const history = [];
+
+  /* =========================
+     MOTOR DE COLOR
+     ========================= */
+
+  // Crunchyroll no usa variables de color: escribe los colores tal cual en
+  // sus hojas de estilo, y los nombres de clase llevan un sufijo que cambia
+  // con cada actualización (p. ej. "hero-carousel__body--Xa81k").
+  // En vez de depender de esos nombres, se leen sus propias hojas de estilo
+  // y se genera una copia de cada regla que tenga un color de su paleta,
+  // con el mismo selector y el color equivalente del tema:
+  //
+  //   grises (#000 → #FFF)  → rampa fondo · superficies · bordes · texto
+  //   naranja de la marca   → color principal del tema
+  //   turquesa              → color secundario del tema
+  //   amarillo, rojo, etc.  → se dejan como están (premium, errores...)
+
+  const COLOR_RE = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?\s*\)|#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:white|black)\b/gi;
+
+  // Propiedades que llevan color (longhands: así las entrega el navegador).
+  const COLOR_PROPS = /^(?:color|background-color|background-image|border-(?:top|right|bottom|left|block-start|block-end|inline-start|inline-end)-color|outline-color|box-shadow|text-shadow|fill|stroke|text-decoration-color|caret-color|column-rule-color|stop-color|scrollbar-color|accent-color|-webkit-text-fill-color|-webkit-text-stroke-color)$/;
+
+  function parseColor(token) {
+    const lower = token.toLowerCase();
+    if (lower === 'white') return [255, 255, 255, 1];
+    if (lower === 'black') return [0, 0, 0, 1];
+
+    if (lower[0] === '#') {
+      let hex = lower.slice(1);
+      if (hex.length <= 4) hex = [...hex].map(c => c + c).join('');
+      const n = parseInt(hex.slice(0, 6), 16);
+      const alpha = hex.length === 8 ? parseInt(hex.slice(6), 16) / 255 : 1;
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255, alpha];
+    }
+
+    const m = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?/i.exec(token);
+    if (!m) return null;
+    let alpha = m[4] === undefined ? 1 : parseFloat(m[4]);
+    if (m[4] && m[4].endsWith('%')) alpha /= 100;
+    return [+m[1], +m[2], +m[3], alpha];
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0));
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+
+  // Qué es cada color de Crunchyroll. Devuelve una "receta" que no depende
+  // del tema (se calcula una sola vez) o null si el color se deja igual.
+  function classify(rgba) {
+    const [r, g, b] = rgba;
+    if (Math.max(r, g, b) - Math.min(r, g, b) <= 8) {
+      return { kind: 'gray', level: (r + g + b) / 3 };
+    }
+
+    const [h, s, l] = rgbToHsl(r, g, b);
+    if (h >= 8 && h <= 36 && s >= 0.6 && l >= 0.25 && l <= 0.75) {
+      return { kind: 'accent', shift: l - 0.52 };   // #FF640A tiene l ≈ 0,52
+    }
+    if (h >= 165 && h <= 195 && s >= 0.35 && l >= 0.2 && l <= 0.85) {
+      return { kind: 'accent2', shift: l - 0.45 };  // #2ABDBB tiene l ≈ 0,45
+    }
+    if (h >= 190 && h <= 215 && s <= 0.45 && l <= 0.3) {
+      return { kind: 'gray', level: 60 };           // azul oscuro de algunas tarjetas
+    }
+    return null;
+  }
+
+  // Rampa de grises: nivel de gris de Crunchyroll → color del tema.
+  function grayRamp(theme) {
+    return [
+      [0, theme.bg],
+      [21, mixHex(theme.bg, theme.surface, 0.55)],
+      [39, theme.surface],
+      [65, theme.surface2],
+      [99, theme.border],
+      [140, theme.muted],
+      [187, mixHex(theme.muted, theme.text, 0.55)],
+      [255, theme.text]
+    ];
+  }
+
+  function shade(hex, shift) {
+    return shift >= 0 ? mixHex(hex, '#FFFFFF', Math.min(0.9, shift * 2)) : mixHex(hex, '#000000', Math.min(0.9, -shift * 2));
+  }
+
+  function makePainter(theme) {
+    const ramp = grayRamp(theme);
+    const cache = new Map();
+
+    function gray(level) {
+      for (let i = 1; i < ramp.length; i++) {
+        if (level <= ramp[i][0]) {
+          const [a, ca] = ramp[i - 1];
+          const [b, cb] = ramp[i];
+          return mixHex(ca, cb, (level - a) / (b - a));
+        }
+      }
+      return theme.text;
+    }
+
+    return function paint(recipe, alpha) {
+      const key = recipe.kind + (recipe.level ?? recipe.shift);
+      let hex = cache.get(key);
+      if (!hex) {
+        hex = recipe.kind === 'gray' ? gray(recipe.level)
+          : recipe.kind === 'accent' ? shade(theme.accent, recipe.shift)
+          : shade(theme.accent2, recipe.shift);
+        cache.set(key, hex);
+      }
+      if (alpha >= 1) return hex;
+      const [r, g, b] = hexToRgb(hex);
+      return `rgba(${r}, ${g}, ${b}, ${+alpha.toFixed(3)})`;
+    };
+  }
+
+  // Reglas extraídas: { wrap: ['@media …'], selector, decls: [{ prop, parts }] }
+  // parts alterna texto fijo y colores { recipe, alpha }.
+  const extracted = [];
+  const scannedSheets = new WeakSet();
+  const STYLE_ID = 'tempest-cr-palette';
+  const UI_STYLE_ID = 'tempest-cr-ui';
+
+  function compileValue(value) {
+    const parts = [];
+    let last = 0;
+    let found = false;
+    COLOR_RE.lastIndex = 0;
+    let m;
+    while ((m = COLOR_RE.exec(value))) {
+      const rgba = parseColor(m[0]);
+      const recipe = rgba && classify(rgba);
+      if (!recipe) continue;
+      found = true;
+      parts.push(value.slice(last, m.index), { recipe, alpha: rgba[3] });
+      last = m.index + m[0].length;
+    }
+    if (!found) return null;
+    parts.push(value.slice(last));
+    return parts;
+  }
+
+  function walkRules(rules, wrap) {
+    for (const rule of rules) {
+      if (rule instanceof CSSStyleRule) {
+        const decls = [];
+        const style = rule.style;
+        for (let i = 0; i < style.length; i++) {
+          const prop = style[i];
+          if (!COLOR_PROPS.test(prop)) continue;
+          const parts = compileValue(style.getPropertyValue(prop));
+          if (parts) decls.push({ prop, parts });
+        }
+        if (decls.length) extracted.push({ wrap, selector: rule.selectorText, decls });
+        if (rule.cssRules && rule.cssRules.length) {
+          // CSS anidado: se aplana con el selector padre.
+          walkRules(rule.cssRules, wrap);
+        }
+      } else if (rule instanceof CSSMediaRule) {
+        walkRules(rule.cssRules, [...wrap, `@media ${rule.conditionText}`]);
+      } else if (rule instanceof CSSSupportsRule) {
+        walkRules(rule.cssRules, [...wrap, `@supports ${rule.conditionText}`]);
+      } else if (rule.cssRules && !(rule instanceof CSSKeyframesRule)) {
+        walkRules(rule.cssRules, wrap); // @layer y similares
+      }
+    }
+  }
+
+  // true si la hoja se leyó (o no se puede leer nunca); false si aún carga.
+  function scanSheet(sheet) {
+    if (scannedSheets.has(sheet)) return true;
+    const owner = sheet.ownerNode;
+    if (owner && (owner.id === STYLE_ID || owner.id === UI_STYLE_ID)) return true;
+    let rules;
+    try {
+      rules = sheet.cssRules;
+    } catch (error) {
+      // Hoja de otro dominio (no se puede leer) o que todavía carga.
+      if (error && error.name === 'SecurityError') {
+        scannedSheets.add(sheet);
+        return true;
+      }
+      return false;
+    }
+    scannedSheets.add(sheet);
+    walkRules(rules, []);
+    return true;
+  }
+
+  function scanAll() {
+    const before = extracted.length;
+    for (const sheet of document.styleSheets) scanSheet(sheet);
+    return extracted.length !== before;
+  }
+
+  function buildPaletteCss(theme) {
+    const paint = makePainter(theme);
+    const out = [];
+    for (const { wrap, selector, decls } of extracted) {
+      const body = decls.map(({ prop, parts }) =>
+        `${prop}:${parts.map(p => typeof p === 'string' ? p : paint(p.recipe, p.alpha)).join('')} !important`
+      ).join(';');
+      let css = `${selector}{${body}}`;
+      for (let i = wrap.length - 1; i >= 0; i--) css = `${wrap[i]}{${css}}`;
+      out.push(css);
+    }
+    return out.join('\n');
+  }
+
+  /* =========================
+     APLICAR TEMA
+     ========================= */
+
+  function getTheme(name = currentTheme) {
+    return THEMES[name];
+  }
+
+  function ensureStyle(id) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('style');
+      el.id = id;
+    }
+    // Siempre al final, para ganar a las hojas de la página.
+    const parent = document.head || document.documentElement;
+    if (el.parentNode !== parent || el !== parent.lastElementChild) parent.appendChild(el);
+    return el;
+  }
+
+  function setVariables(theme) {
+    const root = document.documentElement.style;
+    const vars = {
+      '--tcr-bg': theme.bg,
+      '--tcr-surface': theme.surface,
+      '--tcr-surface-2': theme.surface2,
+      '--tcr-hover': theme.hover,
+      '--tcr-border': theme.border,
+      '--tcr-text': theme.text,
+      '--tcr-muted': theme.muted,
+      '--tcr-accent': theme.accent,
+      '--tcr-accent-2': theme.accent2,
+      '--tcr-on-accent': contrastRatio(theme.accent, '#000000') >= contrastRatio(theme.accent, '#FFFFFF') ? '#000000' : '#FFFFFF'
+    };
+    Object.entries(vars).forEach(([key, value]) => root.setProperty(key, value));
+  }
+
+  let paletteFrame = null;
+
+  function renderPalette() {
+    paletteFrame = null;
+    ensureStyle(STYLE_ID).textContent = buildPaletteCss(getTheme());
+    ensureStyle(UI_STYLE_ID);
+  }
+
+  function queuePalette() {
+    if (paletteFrame === null) paletteFrame = requestAnimationFrame(renderPalette);
+  }
+
+  function applyTheme() {
+    setVariables(getTheme());
+    renderPalette();
+    updateUI();
+  }
+
+  function selectTheme(name, remember = true) {
+    if (!NAMES.includes(name) || name === currentTheme) return;
+    if (remember) {
+      history.push(currentTheme);
+      if (history.length > CONFIG.historySize) history.shift();
+    }
+    currentTheme = name;
+    store(CONFIG.themeKey, name);
+    applyTheme();
+  }
+
+  function getCycleList() {
+    const favs = NAMES.filter(name => favorites.has(name));
+    return favs.length >= 2 ? favs : NAMES;
+  }
+
+  function nextTheme() {
+    const list = getCycleList();
+    const index = list.indexOf(currentTheme);
+    selectTheme(list[(index + 1) % list.length]);
+  }
+
+  function previousTheme() {
+    if (history.length) {
+      const name = history.pop();
+      selectTheme(name, false);
+      return;
+    }
+    const list = getCycleList();
+    const index = list.indexOf(currentTheme);
+    selectTheme(list[(index - 1 + list.length) % list.length], false);
+  }
+
+  function toggleFavorite(name) {
+    if (favorites.has(name)) favorites.delete(name);
+    else favorites.add(name);
+    store(CONFIG.favoritesKey, JSON.stringify([...favorites]));
+    renderGrid();
+  }
+
+  /* =========================
+     ESTILOS
+     ========================= */
+
+  // Lo que la paleta no cubre: fondo base (antes de que carguen las hojas),
+  // selección de texto, barra de desplazamiento y el selector propio.
+  const UI_CSS = `
+    html, body {
+      background-color: var(--tcr-bg) !important;
+    }
+
+    ::selection {
+      background: var(--tcr-accent);
+      color: var(--tcr-on-accent);
+    }
+
+    html {
+      scrollbar-color: var(--tcr-border) var(--tcr-bg);
+    }
+
+    /* El video y su marco siguen en negro: el tema no tiñe la imagen. */
+    #player-container,
+    #player-container video,
+    #player-container .bitmovinplayer-container,
+    [class*="video-player-wrapper"] {
+      background-color: #000 !important;
+    }
+
+    #tcr-button {
+      position: fixed;
+      right: 22px;
+      bottom: 18px;
+      z-index: 2147483000;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border: 1px solid var(--tcr-border);
+      border-radius: 999px;
+      background: var(--tcr-surface);
+      color: var(--tcr-text);
+      font: 600 14px/1 Lato, system-ui, sans-serif;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .2);
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease;
+    }
+
+    #tcr-button:hover {
+      transform: translateY(-1px);
+      border-color: var(--tcr-accent);
+    }
+
+    #tcr-button:focus-visible,
+    #tcr-menu :focus-visible {
+      outline: 2px solid var(--tcr-accent-2);
+      outline-offset: 2px;
+    }
+
+    #tcr-menu {
+      position: fixed;
+      right: 22px;
+      bottom: 66px;
+      z-index: 2147483000;
+      display: flex;
+      flex-direction: column;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      max-height: min(620px, calc(100vh - 96px));
+      border: 1px solid var(--tcr-border);
+      border-radius: 18px;
+      background: var(--tcr-bg);
+      color: var(--tcr-text);
+      font: 14px/1.35 Lato, system-ui, sans-serif;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+      overflow: hidden;
+    }
+
+    #tcr-menu[hidden],
+    #tcr-button[hidden] {
+      display: none !important;
+    }
+
+    .tcr-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 14px 16px 10px;
+    }
+
+    .tcr-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      color: var(--tcr-text);
+    }
+
+    .tcr-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--tcr-muted);
+    }
+
+    .tcr-close {
+      width: 28px;
+      height: 28px;
+      border: 1px solid var(--tcr-border);
+      border-radius: 50%;
+      background: var(--tcr-surface);
+      color: var(--tcr-text);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .tcr-search {
+      margin: 0 16px 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--tcr-border);
+      border-radius: 10px;
+      background: var(--tcr-surface);
+      color: var(--tcr-text);
+      font: inherit;
+      outline: none;
+    }
+
+    .tcr-search::placeholder {
+      color: var(--tcr-muted);
+    }
+
+    .tcr-search:focus {
+      border-color: var(--tcr-accent);
+    }
+
+    .tcr-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 16px 12px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .tcr-series {
+      grid-column: 1 / -1;
+      margin: 8px 0 0;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--tcr-muted);
+    }
+
+    .tcr-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 10px 9px;
+      border: 1px solid var(--tcr-border);
+      border-radius: 12px;
+      background: var(--tcr-surface);
+      color: var(--tcr-text);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+
+    .tcr-card:hover {
+      border-color: var(--tcr-accent);
+    }
+
+    .tcr-card[aria-checked="true"] {
+      border-color: var(--tcr-accent);
+      background: var(--tcr-surface-2);
+      box-shadow: inset 0 0 0 1px var(--tcr-accent);
+    }
+
+    .tcr-card-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-right: 22px;
+      font-weight: 700;
+    }
+
+    .tcr-swatches {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tcr-swatches span {
+      width: 20px;
+      height: 7px;
+      border-radius: 4px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, .12);
+    }
+
+    .tcr-star {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--tcr-muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .tcr-star[aria-pressed="true"],
+    .tcr-star:hover {
+      color: var(--tcr-accent);
+    }
+
+    .tcr-check {
+      position: absolute;
+      right: 9px;
+      bottom: 6px;
+      color: var(--tcr-accent);
+      font-weight: 800;
+    }
+
+    .tcr-empty {
+      grid-column: 1 / -1;
+      margin: 12px 0;
+      color: var(--tcr-muted);
+      text-align: center;
+    }
+
+    .tcr-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--tcr-border);
+      background: var(--tcr-surface);
+      color: var(--tcr-muted);
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+
+    .tcr-foot strong {
+      color: var(--tcr-accent);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #tcr-button,
+      .tcr-card {
+        transition: none !important;
+      }
+    }
+  `;
+
+  /* =========================
+     SELECTOR
+     ========================= */
+
+  let button = null;
+  let menu = null;
+  let grid = null;
+  let search = null;
+  let activeLabel = null;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function normalize(text) {
+    return (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  }
+
+  function createCard(name) {
+    const theme = THEMES[name];
+    const card = el('div', 'tcr-card');
+    card.setAttribute('role', 'radio');
+    card.tabIndex = 0;
+    card.dataset.theme = name;
+    card.setAttribute('aria-checked', String(name === currentTheme));
+
+    const title = el('span', 'tcr-card-name');
+    title.append(el('span', '', theme.icon), el('span', '', name));
+
+    const swatches = el('span', 'tcr-swatches');
+    [theme.bg, theme.accent, theme.accent2].forEach(color => {
+      const dot = el('span');
+      dot.style.background = color;
+      swatches.append(dot);
+    });
+
+    const star = el('button', 'tcr-star', favorites.has(name) ? '★' : '☆');
+    star.type = 'button';
+    star.dataset.fav = name;
+    star.setAttribute('aria-pressed', String(favorites.has(name)));
+    star.setAttribute('aria-label', `Favorito: ${name}`);
+
+    card.append(title, swatches, star);
+    if (name === currentTheme) card.append(el('span', 'tcr-check', '✓'));
+    return card;
+  }
+
+  function renderGrid() {
+    if (!grid) return;
+    const query = normalize(search.value);
+    const matches = name => !query ||
+      normalize(name).includes(query) || normalize(THEMES[name].series).includes(query);
+
+    grid.replaceChildren();
+    const favs = NAMES.filter(name => favorites.has(name) && matches(name));
+    if (favs.length) {
+      grid.append(el('p', 'tcr-series', `★ Favoritos (${favs.length})`));
+      favs.forEach(name => grid.append(createCard(name)));
+    }
+
+    let series = null;
+    let shown = 0;
+    NAMES.filter(matches).forEach(name => {
+      if (THEMES[name].series !== series) {
+        series = THEMES[name].series;
+        grid.append(el('p', 'tcr-series', series));
+      }
+      grid.append(createCard(name));
+      shown++;
+    });
+
+    if (!shown) grid.append(el('p', 'tcr-empty', 'Ningún tema coincide.'));
+  }
+
+  function updateUI() {
+    if (!button) return;
+    const theme = getTheme();
+    button.replaceChildren(el('span', '', theme.icon), el('span', '', currentTheme), el('span', '', '▾'));
+    button.setAttribute('aria-label', `Tema: ${currentTheme}. Abrir selector de temas`);
+    if (activeLabel) activeLabel.textContent = `${theme.icon} ${currentTheme}`;
+    if (!menu.hidden) renderGrid();
+  }
+
+  function openMenu() {
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    renderGrid();
+    const selected = grid.querySelector('[aria-checked="true"]');
+    selected?.scrollIntoView({ block: 'nearest' });
+    search.focus({ preventScroll: true });
+  }
+
+  function closeMenu(returnFocus = false) {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus) button.focus();
+  }
+
+  function createUI() {
+    if (button || !document.body) return;
+
+    button = el('button');
+    button.id = 'tcr-button';
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'true');
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => (menu.hidden ? openMenu() : closeMenu()));
+
+    menu = el('div');
+    menu.id = 'tcr-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'dialog');
+    menu.setAttribute('aria-label', 'Tempest Switcher');
+
+    const head = el('div', 'tcr-head');
+    const titles = el('div');
+    titles.append(el('p', 'tcr-title', 'TEMPEST SWITCHER'), el('p', 'tcr-subtitle', 'Selecciona tu universo'));
+    const close = el('button', 'tcr-close', '✕');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Cerrar');
+    close.addEventListener('click', () => closeMenu(true));
+    head.append(titles, close);
+
+    search = el('input', 'tcr-search');
+    search.type = 'search';
+    search.placeholder = 'Buscar personaje o serie...';
+    search.setAttribute('aria-label', 'Buscar tema');
+    search.addEventListener('input', renderGrid);
+
+    grid = el('div', 'tcr-grid');
+    grid.setAttribute('role', 'radiogroup');
+    grid.addEventListener('click', event => {
+      const star = event.target.closest('[data-fav]');
+      if (star) {
+        toggleFavorite(star.dataset.fav);
+        return;
+      }
+      const card = event.target.closest('[data-theme]');
+      if (card) selectTheme(card.dataset.theme);
+    });
+    grid.addEventListener('keydown', event => {
+      const card = event.target.closest('[data-theme]');
+      if (!card) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        selectTheme(card.dataset.theme);
+        grid.querySelector(`[data-theme="${CSS.escape(card.dataset.theme)}"]`)?.focus();
+      } else if (event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        toggleFavorite(card.dataset.theme);
+        grid.querySelector(`[data-theme="${CSS.escape(card.dataset.theme)}"]`)?.focus();
+      }
+    });
+
+    const foot = el('div', 'tcr-foot');
+    activeLabel = el('strong');
+    foot.append(el('span', '', `TEMPEST CR V${VERSION} · N/B tema · F fav`), activeLabel);
+
+    menu.append(head, search, grid, foot);
+    document.body.append(menu, button);
+    updateUI();
+  }
+
+  /* =========================
+     EVENTOS
+     ========================= */
+
+  function isTyping(event) {
+    const target = event.composedPath ? event.composedPath()[0] : event.target;
+    return !!(target && target.closest && (
+      target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
+    ));
+  }
+
+  function handleKeys(event) {
+    if (event.key === 'Escape' && menu && !menu.hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+      return;
+    }
+
+    if (!event.key || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+        event.isComposing || isTyping(event)) return;
+
+    const key = event.key.toLowerCase();
+    if (key !== CONFIG.keys.next && key !== CONFIG.keys.back) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (key === CONFIG.keys.next) nextTheme();
+    else previousTheme();
+  }
+
+  function handleOutsideClick(event) {
+    if (!menu || menu.hidden) return;
+    const path = event.composedPath();
+    if (!path.includes(menu) && !path.includes(button)) closeMenu();
+  }
+
+  function handleStorage(event) {
+    if (event.key === CONFIG.themeKey && NAMES.includes(event.newValue) && event.newValue !== currentTheme) {
+      currentTheme = event.newValue;
+      applyTheme();
+    } else if (event.key === CONFIG.favoritesKey) {
+      favorites = readFavorites();
+      renderGrid();
+    }
+  }
+
+  function updateFullscreen() {
+    if (button) button.hidden = !!document.fullscreenElement;
+    if (document.fullscreenElement) closeMenu();
+  }
+
+  // Las hojas de estilo de Crunchyroll llegan poco a poco (y algunas al
+  // cambiar de página): cada vez que carga una, se lee y se repinta.
+  function handleSheetLoad(event) {
+    const target = event.target;
+    if (target && (target.tagName === 'LINK' || target.tagName === 'STYLE') && target.sheet) {
+      if (scanSheet(target.sheet)) queuePalette();
+    }
+  }
+
+  const headObserver = new MutationObserver(() => {
+    if (scanAll()) queuePalette();
+    createUI();
+  });
+
+  let pendingScan = null;
+
+  function retryPendingSheets() {
+    pendingScan = null;
+    let waiting = false;
+    for (const sheet of document.styleSheets) {
+      if (!scanSheet(sheet)) waiting = true;
+    }
+    queuePalette();
+    if (waiting) pendingScan = setTimeout(retryPendingSheets, 500);
+  }
+
+  function destroy() {
+    headObserver.disconnect();
+    document.removeEventListener('keydown', handleKeys, true);
+    document.removeEventListener('pointerdown', handleOutsideClick, true);
+    document.removeEventListener('load', handleSheetLoad, true);
+    document.removeEventListener('fullscreenchange', updateFullscreen);
+    window.removeEventListener('storage', handleStorage);
+    if (paletteFrame !== null) cancelAnimationFrame(paletteFrame);
+    if (pendingScan !== null) clearTimeout(pendingScan);
+    [STYLE_ID, UI_STYLE_ID, 'tcr-button', 'tcr-menu'].forEach(id => document.getElementById(id)?.remove());
+    ['--tcr-bg', '--tcr-surface', '--tcr-surface-2', '--tcr-hover', '--tcr-border', '--tcr-text',
+      '--tcr-muted', '--tcr-accent', '--tcr-accent-2', '--tcr-on-accent']
+      .forEach(name => document.documentElement.style.removeProperty(name));
+    if (window[INSTANCE_KEY] === instance) delete window[INSTANCE_KEY];
+  }
+
+  const instance = {
+    version: VERSION,
+    destroy,
+    selectTheme,
+    nextTheme,
+    previousTheme,
+    getCurrentTheme: () => currentTheme,
+    getThemes: () => [...NAMES],
+    getStats: () => ({ rules: extracted.length })
+  };
+  window[INSTANCE_KEY] = instance;
+
+  /* =========================
+     ARRANQUE
+     ========================= */
+
+  ensureStyle(UI_STYLE_ID).textContent = UI_CSS;
+  setVariables(getTheme());
+  scanAll();
+  renderPalette();
+
+  document.addEventListener('keydown', handleKeys, true);
+  document.addEventListener('pointerdown', handleOutsideClick, true);
+  document.addEventListener('load', handleSheetLoad, true);
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  window.addEventListener('storage', handleStorage);
+  headObserver.observe(document.documentElement, { childList: true, subtree: true });
+  retryPendingSheets();
+
+  if (document.body) {
+    createUI();
+  } else {
+    document.addEventListener('DOMContentLoaded', createUI, { once: true });
+  }
+})();

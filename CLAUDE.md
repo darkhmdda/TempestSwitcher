@@ -19,6 +19,18 @@ Responde siempre en español.
 - YouTube aplica Trusted Types: nunca uses `innerHTML`. Construye el DOM nodo a nodo.
 - La versión está en `const VERSION` de `tempest-switcher.js`.
 
+## Dos extensiones en el mismo repositorio
+
+Son **independientes**: se cargan por separado y no se mezclan.
+
+- **YouTube:** `extension/`, generada desde `tempest-switcher.js`.
+- **Crunchyroll** ("TS para Crunchyroll"): `crunchyroll/extension/`, generada desde `crunchyroll/src/tempest-crunchyroll.js`.
+  - Solo comparten los temas. El bloque `/* @shared:start */ … /* @shared:end */` de `tempest-switcher.js` se inserta en lugar de `/* @shared */`.
+  - De momento ofrece solo 10 temas, listados en `CONFIG.themes`: Black Clover y The Quintessential Quintuplets.
+  - Crunchyroll no tiene variables de color, y sus clases llevan sufijos que cambian (`bloque__elem--Hash5`). Por eso el motor lee sus hojas de estilo y copia cada regla con un color de su paleta (grises, naranja, turquesa), sustituyéndolo por el color del tema. No escribas selectores con sus hashes. Si hace falta un selector, usa `data-testid`, ids o `[class*="prefijo"]`.
+  - El reproductor (Bitmovin) va en la página, sin iframe. Tiene `data-testid` estables, como `play-pause-button`, `skip-intro-icon` o `next-episode-button`.
+  - Se prueba con páginas guardadas por el dueño (.mhtml) servidas como si fueran crunchyroll.com. Esas páginas tienen datos de su cuenta: nunca las subas al repositorio.
+
 ## Uso real
 
 - El dueño usa la edición **Lite** como script dentro de otra extensión que ejecuta JavaScript personalizado, junto a una extensión de luz ambiental aparte.

@@ -104,6 +104,7 @@
 
   const INSTANCE_KEY = '__TEMPEST_SWITCHER_V2__';
 
+  /* @shared:start */
   /* =========================
      THEME GENERATOR
      ========================= */
@@ -585,6 +586,7 @@
     COLLATOR.compare(THEMES[a].series || '', THEMES[b].series || '') ||
     COLLATOR.compare(a, b)
   );
+  /* @shared:end */
 
   const CSS_VARIABLES = [
     '--ts-bg',

@@ -59,9 +59,10 @@ function buildLite(code) {
     lite = lite.replace(from, to);
   };
   replace("const EDITION = '';", "const EDITION = ' LITE';");
+  const eol = lite.includes('\r\n') ? '\r\n' : '\n';
   replace(
-    '· Licencia MIT\n',
-    '· Licencia MIT\n     Edición Lite: sin luz ambiental propia (para usar con otra extensión)\n'
+    '· Licencia MIT' + eol,
+    '· Licencia MIT' + eol + '     Edición Lite: sin luz ambiental propia (para usar con otra extensión)' + eol
   );
 
   // Ninguna referencia a la luz propia debe sobrevivir.
@@ -70,14 +71,27 @@ function buildLite(code) {
   return lite;
 }
 
+// Los marcadores se buscan como líneas completas, con cualquier sangría y
+// con saltos de línea de Unix o de Windows.
+const lineMarker = (text) => new RegExp(`^[ \\t]*${text.replace(/[*/]/g, '\\$&')}[ \\t]*\\r?$`, 'gm');
+
 function buildCrunchyroll(crSource) {
-  const start = source.indexOf('  /* @shared:start */\n');
-  const end = source.indexOf('  /* @shared:end */\n');
-  if (start < 0 || end < start) throw new Error('Faltan los marcadores @shared en tempest-switcher.js');
-  const shared = source.slice(start + '  /* @shared:start */\n'.length, end).replace(/\n+$/, '\n');
-  const marker = '  /* @shared */\n';
-  if (crSource.split(marker).length !== 2) throw new Error('crunchyroll/src: debe haber un único /* @shared */');
-  return crSource.replace(marker, () => shared);
+  const starts = [...source.matchAll(lineMarker('/* @shared:start */'))];
+  const ends = [...source.matchAll(lineMarker('/* @shared:end */'))];
+  if (starts.length !== 1 || ends.length !== 1 || ends[0].index < starts[0].index) {
+    throw new Error('tempest-switcher.js debe tener un único /* @shared:start */ seguido de un /* @shared:end */');
+  }
+  const from = source.indexOf('\n', starts[0].index) + 1;
+  const shared = source.slice(from, ends[0].index).replace(/(\r?\n)+$/, '\n');
+  const markers = [...crSource.matchAll(lineMarker('/* @shared */'))];
+  if (markers.length !== 1) throw new Error('crunchyroll/src: debe haber un único /* @shared */');
+  const at = markers[0].index;
+  const lineEnd = crSource.indexOf('\n', at);
+  const result = crSource.slice(0, at) + shared + crSource.slice(lineEnd + 1);
+  for (const name of ['makeTheme', 'THEMES', 'THEME_NAMES']) {
+    if (!result.includes(name)) throw new Error(`La extensión de Crunchyroll quedó sin ${name}`);
+  }
+  return result;
 }
 
 const crSource = read(join(root, 'crunchyroll', 'src', 'tempest-crunchyroll.js'));

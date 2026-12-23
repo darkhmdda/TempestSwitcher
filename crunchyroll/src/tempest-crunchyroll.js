@@ -11,7 +11,7 @@
      el generador de temas y la lista de temas de tempest-switcher.js.
      Genera con: node scripts/build.mjs */
 
-  const VERSION = '1.2';
+  const VERSION = '1.3';
 
   const CONFIG = {
     themeKey: 'tempest-cr-theme',
@@ -94,9 +94,12 @@
   //   turquesa              → color secundario del tema
   //   amarillo, rojo, etc.  → se dejan como están (premium, errores...)
 
-  const COLOR_RE = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?\s*\)|#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:white|black)\b/gi;
+  const COLOR_RE = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?\s*\)|hsla?\([^()]*\)|#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:white|black)\b/gi;
 
   // Propiedades que llevan color (longhands: así las entrega el navegador).
+  // Además se recorren todas las variables CSS (--algo): las partes nuevas
+  // de Crunchyroll (reproductor, ventanas) toman de ahí sus colores, p. ej.
+  // --kat-color-orange-500 o --icon-color.
   const COLOR_PROPS = /^(?:color|background-color|background-image|border-(?:top|right|bottom|left|block-start|block-end|inline-start|inline-end)-color|outline-color|box-shadow|text-shadow|fill|stroke|text-decoration-color|caret-color|column-rule-color|stop-color|scrollbar-color|accent-color|-webkit-text-fill-color|-webkit-text-stroke-color)$/;
 
   function parseColor(token) {
@@ -112,11 +115,30 @@
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255, alpha];
     }
 
+    if (lower.startsWith('hsl')) return parseHsl(lower);
+
     const m = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})(?:\s*[,/]\s*([\d.]+%?))?/i.exec(token);
     if (!m) return null;
     let alpha = m[4] === undefined ? 1 : parseFloat(m[4]);
     if (m[4] && m[4].endsWith('%')) alpha /= 100;
     return [+m[1], +m[2], +m[3], alpha];
+  }
+
+  // hsl(24 100% 52% / .5), hsla(24, 100%, 52%, 0.5), hsl(24deg ...)
+  function parseHsl(text) {
+    const nums = text.replace(/^hsla?\(|\)$/g, '').split(/[\s,/]+/).filter(Boolean);
+    if (nums.length < 3) return null;
+    const h = ((parseFloat(nums[0]) % 360) + 360) % 360;
+    const sat = Math.min(100, Math.max(0, parseFloat(nums[1]))) / 100;
+    const lig = Math.min(100, Math.max(0, parseFloat(nums[2]))) / 100;
+    if ([h, sat, lig].some(Number.isNaN)) return null;
+    let alpha = nums[3] === undefined ? 1 : parseFloat(nums[3]);
+    if (nums[3] && nums[3].endsWith('%')) alpha /= 100;
+    if (Number.isNaN(alpha)) alpha = 1;
+    const k = n => (n + h / 30) % 12;
+    const a = sat * Math.min(lig, 1 - lig);
+    const f = n => lig - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255), alpha];
   }
 
   function rgbToHsl(r, g, b) {
@@ -203,12 +225,18 @@
     };
   }
 
-  // Reglas extraídas: { wrap: ['@media …'], selector, decls: [{ prop, parts }] }
+  // Las reglas de Crunchyroll se recolorean EN SU SITIO: se cambia el valor
+  // de cada declaración con un color de su paleta, sin copiar reglas a otra
+  // hoja. Así se conserva todo lo demás tal cual: el orden de las hojas, la
+  // especificidad, los estados (:hover, activo...), las prioridades y los
+  // estilos en línea; y una hoja que la página quita deja de aplicarse sola.
+  //
+  // Por cada hoja: [{ style, prop, priority, original, parts }]
   // parts alterna texto fijo y colores { recipe, alpha }.
-  const extracted = [];
-  const scannedSheets = new WeakSet();
-  const STYLE_ID = 'tempest-cr-palette';
+  const compiledSheets = new WeakMap();
+  const STYLE_ID = 'tempest-cr-vars';
   const UI_STYLE_ID = 'tempest-cr-ui';
+  const MAX_SCAN_RETRIES = 40; // 20 s esperando hojas que aún cargan
 
   function compileValue(value) {
     const parts = [];
@@ -229,35 +257,28 @@
     return parts;
   }
 
-  function walkRules(rules, wrap) {
+  function walkRules(rules, out) {
     for (const rule of rules) {
-      if (rule instanceof CSSStyleRule) {
-        const decls = [];
-        const style = rule.style;
+      if (rule instanceof CSSKeyframesRule) continue;
+      const style = rule.style;
+      if (style && typeof style.setProperty === 'function' && rule instanceof CSSStyleRule) {
         for (let i = 0; i < style.length; i++) {
           const prop = style[i];
-          if (!COLOR_PROPS.test(prop)) continue;
-          const parts = compileValue(style.getPropertyValue(prop));
-          if (parts) decls.push({ prop, parts });
+          if (!prop.startsWith('--') && !COLOR_PROPS.test(prop)) continue;
+          const original = style.getPropertyValue(prop);
+          const parts = compileValue(original);
+          if (parts) out.push({ style, prop, priority: style.getPropertyPriority(prop), original, parts });
         }
-        if (decls.length) extracted.push({ wrap, selector: rule.selectorText, decls });
-        if (rule.cssRules && rule.cssRules.length) {
-          // CSS anidado: se aplana con el selector padre.
-          walkRules(rule.cssRules, wrap);
-        }
-      } else if (rule instanceof CSSMediaRule) {
-        walkRules(rule.cssRules, [...wrap, `@media ${rule.conditionText}`]);
-      } else if (rule instanceof CSSSupportsRule) {
-        walkRules(rule.cssRules, [...wrap, `@supports ${rule.conditionText}`]);
-      } else if (rule.cssRules && !(rule instanceof CSSKeyframesRule)) {
-        walkRules(rule.cssRules, wrap); // @layer y similares
       }
+      // @media, @supports, @container, @layer, CSS anidado...: se recorren
+      // dentro, y como no se mueve nada, sus condiciones siguen valiendo.
+      if (rule.cssRules && rule.cssRules.length) walkRules(rule.cssRules, out);
     }
   }
 
-  // true si la hoja se leyó (o no se puede leer nunca); false si aún carga.
+  // true si la hoja ya está lista (o no se podrá leer nunca); false si aún carga.
   function scanSheet(sheet) {
-    if (scannedSheets.has(sheet)) return true;
+    if (compiledSheets.has(sheet)) return true;
     const owner = sheet.ownerNode;
     if (owner && (owner.id === STYLE_ID || owner.id === UI_STYLE_ID)) return true;
     let rules;
@@ -266,34 +287,52 @@
     } catch (error) {
       // Hoja de otro dominio (no se puede leer) o que todavía carga.
       if (error && error.name === 'SecurityError') {
-        scannedSheets.add(sheet);
+        compiledSheets.set(sheet, []);
         return true;
       }
       return false;
     }
-    scannedSheets.add(sheet);
-    walkRules(rules, []);
+    const decls = [];
+    try {
+      walkRules(rules, decls);
+    } catch (error) {
+      console.warn('[Tempest CR] No se pudo leer una hoja de estilo:', error && error.message);
+    }
+    compiledSheets.set(sheet, decls);
+    paintSheet(decls, getTheme());
     return true;
   }
 
   function scanAll() {
-    const before = extracted.length;
-    for (const sheet of document.styleSheets) scanSheet(sheet);
-    return extracted.length !== before;
+    let added = false;
+    for (const sheet of document.styleSheets) {
+      if (!compiledSheets.has(sheet) && scanSheet(sheet)) added = true;
+    }
+    return added;
   }
 
-  function buildPaletteCss(theme) {
-    const paint = makePainter(theme);
-    const out = [];
-    for (const { wrap, selector, decls } of extracted) {
-      const body = decls.map(({ prop, parts }) =>
-        `${prop}:${parts.map(p => typeof p === 'string' ? p : paint(p.recipe, p.alpha)).join('')} !important`
-      ).join(';');
-      let css = `${selector}{${body}}`;
-      for (let i = wrap.length - 1; i >= 0; i--) css = `${wrap[i]}{${css}}`;
-      out.push(css);
+  function paintSheet(decls, theme) {
+    if (!decls.length) return;
+    const paint = theme ? makePainter(theme) : null;
+    for (const decl of decls) {
+      const value = paint
+        ? decl.parts.map(p => typeof p === 'string' ? p : paint(p.recipe, p.alpha)).join('')
+        : decl.original;
+      try {
+        decl.style.setProperty(decl.prop, value, decl.priority);
+      } catch {
+        // Regla que ya no existe o que la página bloqueó: se ignora.
+      }
     }
-    return out.join('\n');
+  }
+
+  // Repinta todas las hojas presentes con el tema (o con sus colores
+  // originales, si theme es null).
+  function paintAll(theme) {
+    for (const sheet of document.styleSheets) {
+      const decls = compiledSheets.get(sheet);
+      if (decls) paintSheet(decls, theme);
+    }
   }
 
   /* =========================
@@ -335,21 +374,13 @@
     return `:root{${Object.entries(vars).map(([key, value]) => `${key}:${value}`).join(';')}}`;
   }
 
-  let paletteFrame = null;
-
-  function renderPalette() {
-    paletteFrame = null;
-    const theme = getTheme();
-    ensureStyle(STYLE_ID).textContent = variablesCss(theme) + '\n' + buildPaletteCss(theme);
-    ensureStyle(UI_STYLE_ID);
-  }
-
-  function queuePalette() {
-    if (paletteFrame === null) paletteFrame = requestAnimationFrame(renderPalette);
+  function renderVariables() {
+    ensureStyle(STYLE_ID).textContent = variablesCss(getTheme());
   }
 
   function applyTheme() {
-    renderPalette();
+    renderVariables();
+    paintAll(getTheme());
     updateUI();
   }
 
@@ -846,7 +877,6 @@
   const PIP_ID = 'tcr-pip-button';
   const PIP_WRAPPER_ID = 'tcr-pip-control';
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  let pipFrame = null;
 
   function findVideo() {
     return document.querySelector('#player-container video') ||
@@ -887,7 +917,6 @@
   }
 
   function ensurePipButton() {
-    pipFrame = null;
     if (!pipAvailable()) return;
     const stack = document.querySelector('[data-testid="bottom-right-controls-stack"]');
     if (!stack || stack.querySelector('#' + PIP_ID)) return;
@@ -919,10 +948,6 @@
     updatePipButton();
   }
 
-  function queuePipButton() {
-    if (pipFrame === null) pipFrame = requestAnimationFrame(ensurePipButton);
-  }
-
   async function togglePip() {
     try {
       if (document.pictureInPictureElement) {
@@ -947,9 +972,8 @@
 
   function isTyping(event) {
     const target = event.composedPath ? event.composedPath()[0] : event.target;
-    return !!(target && target.closest && (
-      target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
-    ));
+    if (!target || target.nodeType !== 1) return false;
+    return !!(target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'));
   }
 
   function handleKeys(event) {
@@ -960,8 +984,10 @@
       return;
     }
 
+    // Sin modificadores, sin repetición al mantener la tecla, y nunca
+    // mientras escribes.
     if (!event.key || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
-        event.isComposing || isTyping(event)) return;
+        event.repeat || event.isComposing || isTyping(event)) return;
 
     const key = event.key.toLowerCase();
     if (key === CONFIG.keys.pip) {
@@ -1004,40 +1030,53 @@
   function handleSheetLoad(event) {
     const target = event.target;
     if (target && (target.tagName === 'LINK' || target.tagName === 'STYLE') && target.sheet) {
-      if (scanSheet(target.sheet)) queuePalette();
+      scanSheet(target.sheet);
     }
   }
 
   // Comprueba que lo nuestro siga en la página (el redibujado inicial de
   // Crunchyroll puede quitar hojas de estilo y nodos añadidos).
   function repair() {
-    const palette = document.getElementById(STYLE_ID);
+    const vars = document.getElementById(STYLE_ID);
     const ui = document.getElementById(UI_STYLE_ID);
     if (!ui) ensureStyle(UI_STYLE_ID).textContent = UI_CSS;
-    if (!palette || !palette.textContent) queuePalette();
+    if (!vars || !vars.textContent) renderVariables();
     if (document.body) {
       if (button && !button.isConnected) document.body.append(button);
       if (menu && !menu.isConnected) document.body.append(menu);
     }
   }
 
-  const headObserver = new MutationObserver(() => {
-    if (scanAll()) queuePalette();
+  // Crunchyroll cambia el DOM sin parar (reproductor, carruseles...): las
+  // comprobaciones se agrupan en una sola por fotograma.
+  let maintenanceFrame = null;
+
+  function maintenance() {
+    maintenanceFrame = null;
+    scanAll();
     createUI();
     repair();
-    queuePipButton();
+    ensurePipButton();
+  }
+
+  const headObserver = new MutationObserver(() => {
+    if (maintenanceFrame === null) maintenanceFrame = requestAnimationFrame(maintenance);
   });
 
   let pendingScan = null;
+  let scanRetries = 0;
 
+  // Hojas que aún cargan: se reintenta cada medio segundo, con un límite
+  // (después solo cuentan los eventos "load" y el observador).
   function retryPendingSheets() {
     pendingScan = null;
     let waiting = false;
     for (const sheet of document.styleSheets) {
       if (!scanSheet(sheet)) waiting = true;
     }
-    queuePalette();
-    if (waiting) pendingScan = setTimeout(retryPendingSheets, 500);
+    if (waiting && ++scanRetries < MAX_SCAN_RETRIES) {
+      pendingScan = setTimeout(retryPendingSheets, 500);
+    }
   }
 
   function destroy() {
@@ -1049,10 +1088,11 @@
     window.removeEventListener('storage', handleStorage);
     document.removeEventListener('enterpictureinpicture', updatePipButton, true);
     document.removeEventListener('leavepictureinpicture', updatePipButton, true);
-    if (paletteFrame !== null) cancelAnimationFrame(paletteFrame);
-    if (pipFrame !== null) cancelAnimationFrame(pipFrame);
+    if (maintenanceFrame !== null) cancelAnimationFrame(maintenanceFrame);
     if (pendingScan !== null) clearTimeout(pendingScan);
     [STYLE_ID, UI_STYLE_ID, 'tcr-button', 'tcr-menu', PIP_WRAPPER_ID, PIP_ID].forEach(id => document.getElementById(id)?.remove());
+    // Las hojas de Crunchyroll recuperan sus colores originales.
+    paintAll(null);
     if (window[INSTANCE_KEY] === instance) delete window[INSTANCE_KEY];
   }
 
@@ -1065,7 +1105,18 @@
     getCurrentTheme: () => currentTheme,
     getThemes: () => [...NAMES],
     togglePip,
-    getStats: () => ({ rules: extracted.length })
+    getStats: () => {
+      let sheets = 0;
+      let decls = 0;
+      for (const sheet of document.styleSheets) {
+        const list = compiledSheets.get(sheet);
+        if (list && list.length) {
+          sheets++;
+          decls += list.length;
+        }
+      }
+      return { sheets, decls };
+    }
   };
   window[INSTANCE_KEY] = instance;
 
@@ -1074,8 +1125,8 @@
      ========================= */
 
   ensureStyle(UI_STYLE_ID).textContent = UI_CSS;
+  renderVariables();
   scanAll();
-  renderPalette();
 
   document.addEventListener('keydown', handleKeys, true);
   document.addEventListener('pointerdown', handleOutsideClick, true);

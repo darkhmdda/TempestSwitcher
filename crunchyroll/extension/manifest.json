@@ -3,7 +3,7 @@
   "name": "Tempest Switcher CR",
   "short_name": "Tempest CR",
   "description": "Temas de anime para Crunchyroll, con favoritos, atajos de teclado y ventana flotante.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
